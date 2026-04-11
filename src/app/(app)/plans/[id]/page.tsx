@@ -1,0 +1,87 @@
+import { notFound } from "next/navigation";
+import { PlanWorkspace } from "@/components/plan-workspace";
+import { requireAuth } from "@/lib/auth";
+import type { MarkerDTO, RevisionDTO, Vec3 } from "@/lib/contracts";
+import { parseJsonString } from "@/lib/json";
+import { canEditPlans, canPublish } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
+
+function toVec3(value: unknown): Vec3 {
+  if (!Array.isArray(value) || value.length !== 3) {
+    return [0, 0, 0];
+  }
+  return [Number(value[0]) || 0, Number(value[1]) || 0, Number(value[2]) || 0];
+}
+
+export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
+  const session = await requireAuth();
+  const { id } = await params;
+
+  const plan = await prisma.planModel.findFirst({
+    where: {
+      id,
+      organizationId: session.user.orgId,
+    },
+    include: {
+      site: true,
+      revisions: {
+        orderBy: { revisionNo: "desc" },
+        include: {
+          markers: {
+            orderBy: { createdAt: "asc" },
+          },
+        },
+      },
+    },
+  });
+
+  if (!plan) {
+    notFound();
+  }
+
+  const revisions: RevisionDTO[] = plan.revisions.map((revision) => ({
+    id: revision.id,
+    planId: revision.planId,
+    revisionNo: revision.revisionNo,
+    basedOnRevisionNo: revision.basedOnRevisionNo,
+    status: revision.status,
+    createdAt: revision.createdAt,
+    notes: revision.notes,
+    markers: revision.markers.map(
+      (marker): MarkerDTO => ({
+        id: marker.id,
+        revisionId: marker.revisionId,
+        species: marker.species,
+        potSize: marker.potSize,
+        lightNeeds: marker.lightNeeds,
+        wateringCadenceDays: marker.wateringCadenceDays,
+        ownerRole: marker.ownerRole,
+        status: marker.status,
+        notes: marker.notes,
+        photos: parseJsonString<string[]>(marker.photos, []),
+        position: toVec3(parseJsonString(marker.position, [0, 0, 0])),
+        normal: toVec3(parseJsonString(marker.normal, [0, 1, 0])),
+        createdAt: marker.createdAt,
+        updatedAt: marker.updatedAt,
+      }),
+    ),
+  }));
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-emerald-900/20 bg-white p-4">
+        <p className="text-xs uppercase tracking-wide text-emerald-900/60">{plan.site.name}</p>
+        <h1 className="text-2xl font-semibold text-emerald-950">Plan Workspace</h1>
+        <p className="text-sm text-emerald-900/70">Plan ID: {plan.id}</p>
+      </div>
+
+      <PlanWorkspace
+        planId={plan.id}
+        modelUrl={plan.glbUrl}
+        revisions={revisions}
+        canEdit={canEditPlans(session.user.role)}
+        canPublish={canPublish(session.user.role)}
+      />
+    </div>
+  );
+}

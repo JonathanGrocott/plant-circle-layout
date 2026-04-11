@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+:root {
+  --background: #eceadd;
+  --foreground: #2f3b35;
+  --panel: #f6f2e8;
+  --accent: #649084;
+  --accent-strong: #3e6f63;
+  --highlight: #d19797;
+  --muted: #5b6a63;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-noto-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif), ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body {
+  background:
+    linear-gradient(160deg, rgb(236 234 221 / 92%), rgb(236 234 221 / 95%)),
+    url("/brand/plantcircle-hero.jpg") center / cover fixed no-repeat;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 88% 18%, rgb(209 151 151 / 26%), transparent 40%),
+    radial-gradient(circle at 12% 88%, rgb(100 144 132 / 22%), transparent 38%),
+    url("/brand/plantcircle-panel.jpg") right -280px bottom -180px / 860px auto no-repeat;
+  opacity: 0.9;
+}
+
+a {
+  color: var(--accent-strong);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--accent);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+button {
+  cursor: pointer;
+}
