@@ -22,10 +22,20 @@ export default async function TasksPage() {
 
   const tasks = await prisma.careTask.findMany({
     where: {
-      dueAt: {
-        gte: startOfDay(now),
-        lte: endOfDay(now),
-      },
+      OR: [
+        {
+          status: "OPEN",
+        },
+        {
+          status: {
+            in: ["DONE", "SKIPPED"],
+          },
+          dueAt: {
+            gte: startOfDay(now),
+            lte: endOfDay(now),
+          },
+        },
+      ],
       marker: {
         revision: {
           plan: {
@@ -54,9 +64,9 @@ export default async function TasksPage() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-emerald-900/20 bg-white p-4">
-        <h1 className="text-2xl font-semibold text-emerald-950">Today&apos;s Care Tasks</h1>
-        <p className="text-sm text-emerald-900/70">Track completion status and sync updates from the field.</p>
+      <div className="plant-header-card rounded-xl p-4">
+        <h1 className="text-2xl font-semibold text-emerald-950">Active Care Tasks</h1>
+        <p className="text-sm text-emerald-900/70">Open overdue + due-now work, plus today&apos;s completed updates.</p>
       </div>
 
       <TasksBoard

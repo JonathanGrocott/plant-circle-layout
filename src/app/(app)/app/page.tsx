@@ -3,6 +3,16 @@ import { UploadModelCard } from "@/components/upload-model-card";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+function formatPlanTitle(input: { siteName: string; createdAt: Date; revisionNo?: number | null }) {
+  const shortDate = input.createdAt.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const revisionLabel = input.revisionNo ? `Rev ${input.revisionNo}` : "Rev 1";
+  return `${input.siteName} Layout · ${revisionLabel} · ${shortDate}`;
+}
+
 export default async function PlansIndexPage() {
   const session = await requireAuth();
 
@@ -31,24 +41,30 @@ export default async function PlansIndexPage() {
     <div className="space-y-6">
       <UploadModelCard sites={sites.map((site) => ({ id: site.id, name: site.name }))} />
 
-      <section className="space-y-3">
-        <h2 className="text-2xl font-semibold text-[#2f3b35]">Existing Plans</h2>
+      <section className="plant-surface-card space-y-3 rounded-2xl p-4">
+        <h2 className="text-2xl text-[#191415]">Existing Plans</h2>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {plans.map((plan) => {
             const latest = plan.revisions[0];
+            const siteName = plan.site?.name ?? "Unassigned Site";
+            const title = formatPlanTitle({
+              siteName,
+              createdAt: plan.createdAt,
+              revisionNo: latest?.revisionNo ?? null,
+            });
             return (
               <Link
-                className="rounded-2xl border border-[#3e6f63]/20 bg-[#f6f2e8]/95 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[#649084] hover:shadow-md"
+                className="plant-list-card rounded-2xl p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[#649084] hover:shadow-md"
                 href={`/plans/${plan.id}`}
                 key={plan.id}
               >
-                <p className="text-xs uppercase tracking-wide text-[#5b6a63]">{plan.site.name}</p>
-                <h3 className="mt-2 text-xl font-semibold text-[#2f3b35]">{plan.glbObjectKey.split("/").pop()}</h3>
-                <p className="mt-1 text-sm text-[#5b6a63]">Units: {plan.units}</p>
-                <p className="mt-1 text-sm text-[#5b6a63]">
-                  Latest Revision: {latest?.revisionNo ?? "-"} ({latest?.status ?? "N/A"})
+                <p className="text-xs uppercase tracking-wide text-[#191415]/60">{siteName}</p>
+                <h3 className="mt-2 text-xl text-[#191415]">{title}</h3>
+                <p className="mt-1 text-sm text-[#191415]/70">Units: {plan.units}</p>
+                <p className="mt-1 text-sm text-[#191415]/70">
+                  Latest Revision: {latest?.revisionNo ?? "-"} ({latest?.status === "DRAFT" ? "In Progress" : latest?.status ?? "N/A"})
                 </p>
-                <p className="mt-1 text-sm text-[#5b6a63]">Markers: {latest?.markers.length ?? 0}</p>
+                <p className="mt-1 text-sm text-[#191415]/70">Markers: {latest?.markers.length ?? 0}</p>
               </Link>
             );
           })}

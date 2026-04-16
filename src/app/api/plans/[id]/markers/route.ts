@@ -4,6 +4,7 @@ import { getApiActor } from "@/lib/api-session";
 import { badRequest, forbidden, notFound, ok, unauthorized } from "@/lib/http";
 import { toJsonString } from "@/lib/json";
 import { canEditPlans } from "@/lib/permissions";
+import { importPlantCircleImageForMarker } from "@/lib/plantcircle-image";
 import { prisma } from "@/lib/prisma";
 
 const createMarkerSchema = z.object({
@@ -64,6 +65,28 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     },
   });
 
+  let autoPhoto: Awaited<ReturnType<typeof importPlantCircleImageForMarker>> | null = null;
+  if (!parsed.data.photos || parsed.data.photos.length === 0) {
+    try {
+      autoPhoto = await importPlantCircleImageForMarker({
+        species: parsed.data.species,
+        organizationId: actor.orgId,
+        markerId: marker.id,
+      });
+
+      if (autoPhoto) {
+        await prisma.plantMarker.update({
+          where: { id: marker.id },
+          data: {
+            photos: toJsonString([autoPhoto.imageUrl]),
+          },
+        });
+      }
+    } catch {
+      // Best-effort enrichment only; marker creation should never fail if lookup fails.
+    }
+  }
+
   await writeAuditLog({
     organizationId: actor.orgId,
     actorId: actor.userId,
@@ -73,5 +96,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     metadata: { planId, revisionId: parsed.data.revisionId },
   });
 
-  return ok({ marker });
+  return ok({ marker, autoPhoto });
 }

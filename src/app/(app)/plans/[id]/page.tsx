@@ -39,6 +39,65 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
     notFound();
   }
 
+  const markerIds = plan.revisions.flatMap((revision) => revision.markers.map((marker) => marker.id));
+  const markerTaskRows =
+    markerIds.length > 0
+      ? await prisma.careTask.findMany({
+          where: {
+            markerId: { in: markerIds },
+          },
+          select: {
+            markerId: true,
+            status: true,
+            dueAt: true,
+            completedAt: true,
+          },
+        })
+      : [];
+
+  const now = new Date();
+  const markerCareMap = new Map<
+    string,
+    {
+      openTaskCount: number;
+      overdueTaskCount: number;
+      nextDueAt: string | null;
+      lastCompletedAt: string | null;
+    }
+  >();
+
+  for (const markerId of markerIds) {
+    markerCareMap.set(markerId, {
+      openTaskCount: 0,
+      overdueTaskCount: 0,
+      nextDueAt: null,
+      lastCompletedAt: null,
+    });
+  }
+
+  for (const task of markerTaskRows) {
+    const current = markerCareMap.get(task.markerId);
+    if (!current) {
+      continue;
+    }
+
+    if (task.status === "OPEN") {
+      current.openTaskCount += 1;
+      if (task.dueAt <= now) {
+        current.overdueTaskCount += 1;
+      }
+      if (!current.nextDueAt || task.dueAt < new Date(current.nextDueAt)) {
+        current.nextDueAt = task.dueAt.toISOString();
+      }
+    }
+
+    if (task.status === "DONE" && task.completedAt) {
+      if (!current.lastCompletedAt || task.completedAt > new Date(current.lastCompletedAt)) {
+        current.lastCompletedAt = task.completedAt.toISOString();
+      }
+    }
+  }
+
   const revisions: RevisionDTO[] = plan.revisions.map((revision) => ({
     id: revision.id,
     planId: revision.planId,
@@ -61,6 +120,12 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         photos: parseJsonString<string[]>(marker.photos, []),
         position: toVec3(parseJsonString(marker.position, [0, 0, 0])),
         normal: toVec3(parseJsonString(marker.normal, [0, 1, 0])),
+        care: markerCareMap.get(marker.id) ?? {
+          openTaskCount: 0,
+          overdueTaskCount: 0,
+          nextDueAt: null,
+          lastCompletedAt: null,
+        },
         createdAt: marker.createdAt,
         updatedAt: marker.updatedAt,
       }),
@@ -69,8 +134,8 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-emerald-900/20 bg-white p-4">
-        <p className="text-xs uppercase tracking-wide text-emerald-900/60">{plan.site.name}</p>
+      <div className="plant-header-card rounded-xl p-4">
+        <p className="text-xs uppercase tracking-wide text-emerald-900/60">{plan.site?.name ?? "Unassigned Site"}</p>
         <h1 className="text-2xl font-semibold text-emerald-950">Plan Workspace</h1>
         <p className="text-sm text-emerald-900/70">Plan ID: {plan.id}</p>
       </div>

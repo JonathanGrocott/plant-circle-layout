@@ -10,6 +10,11 @@ const requestSchema = z.object({
   notes: z.string().max(500).optional(),
 });
 
+const patchSchema = z.object({
+  revisionId: z.string(),
+  notes: z.string().max(500).nullable(),
+});
+
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const actor = await getApiActor();
   if (!actor) {
@@ -107,4 +112,54 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   });
 
   return ok({ revision });
+}
+
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  const actor = await getApiActor();
+  if (!actor) {
+    return unauthorized();
+  }
+
+  if (!canEditPlans(actor.role)) {
+    return forbidden("You do not have permission to update revisions");
+  }
+
+  const { id: planId } = await context.params;
+  const body = await request.json().catch(() => null);
+  const parsed = patchSchema.safeParse(body);
+  if (!parsed.success) {
+    return badRequest("Invalid revision payload", parsed.error.flatten());
+  }
+
+  const revision = await prisma.planRevision.findFirst({
+    where: {
+      id: parsed.data.revisionId,
+      planId,
+      plan: {
+        organizationId: actor.orgId,
+      },
+    },
+  });
+
+  if (!revision) {
+    return notFound("Revision not found");
+  }
+
+  const updated = await prisma.planRevision.update({
+    where: { id: revision.id },
+    data: {
+      notes: parsed.data.notes?.trim() ? parsed.data.notes.trim() : null,
+    },
+  });
+
+  await writeAuditLog({
+    organizationId: actor.orgId,
+    actorId: actor.userId,
+    action: "REVISION_UPDATED",
+    resourceType: "PlanRevision",
+    resourceId: updated.id,
+    metadata: { notes: updated.notes },
+  });
+
+  return ok({ revision: updated });
 }

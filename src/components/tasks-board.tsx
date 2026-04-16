@@ -48,7 +48,7 @@ export function TasksBoard({ initialTasks }: { initialTasks: TaskItem[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-900/20 bg-white p-4">
+      <div className="plant-surface-card flex flex-wrap items-center gap-3 rounded-xl p-4">
         <button
           className="rounded-md border border-orange-500 px-3 py-2 text-sm font-medium text-orange-700"
           onClick={() => void flushQueue()}
@@ -61,7 +61,7 @@ export function TasksBoard({ initialTasks }: { initialTasks: TaskItem[] }) {
 
       <div className="grid gap-3">
         {initialTasks.map((task) => (
-          <article key={task.id} className="rounded-xl border border-emerald-900/20 bg-white p-4">
+          <article key={task.id} className="rounded-xl border border-emerald-900/20 bg-white/95 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-sm uppercase text-emerald-800/80">{task.plan.siteName}</p>
@@ -83,9 +83,9 @@ export function TasksBoard({ initialTasks }: { initialTasks: TaskItem[] }) {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <a
                 className="rounded-md border border-emerald-700 px-3 py-2 text-sm text-emerald-800"
-                href={`/plans/${task.plan.id}`}
+                href={`/plans/${task.plan.id}?markerId=${encodeURIComponent(task.marker.id)}&taskId=${encodeURIComponent(task.id)}`}
               >
-                Open Plan
+                Open Plant in 3D
               </a>
               {task.status !== "DONE" ? (
                 <button

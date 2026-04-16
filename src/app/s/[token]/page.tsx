@@ -45,7 +45,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-4 px-4 py-6">
-      <section className="rounded-xl border border-emerald-900/20 bg-white p-4">
+      <section className="plant-header-card rounded-xl p-4">
         <p className="text-xs uppercase tracking-wide text-emerald-900/60">Client Proposal View</p>
         <h1 className="text-2xl font-semibold text-emerald-950">{share.revision.plan.site.name}</h1>
         <p className="text-sm text-emerald-900/70">
@@ -65,11 +65,11 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         shareToken={token}
       />
 
-      <section className="rounded-xl border border-emerald-900/20 bg-white p-4">
+      <section className="plant-surface-card rounded-xl p-4">
         <h2 className="text-lg font-semibold text-emerald-950">Planting Notes</h2>
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           {share.revision.markers.map((marker) => (
-            <article key={marker.id} className="rounded-md border border-emerald-900/15 p-3">
+            <article key={marker.id} className="rounded-md border border-emerald-900/15 bg-white/90 p-3">
               <p className="font-medium text-emerald-950">{marker.species}</p>
               <p className="text-sm text-emerald-900/70">Status: {marker.status}</p>
               <p className="text-sm text-emerald-900/70">{marker.notes || "No notes"}</p>

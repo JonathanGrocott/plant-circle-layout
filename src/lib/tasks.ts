@@ -63,8 +63,24 @@ export async function generateRecurringTasksForDate(params: {
     }
 
     const lastTask = marker.tasks[0];
-    const referenceDate = lastTask?.dueAt ?? marker.createdAt;
-    if (!isCadenceDue(referenceDate, day, cadence)) {
+
+    // First task for a newly configured marker should be created immediately,
+    // so care teams can start the workflow without waiting until tomorrow.
+    if (!lastTask) {
+      await prisma.careTask.create({
+        data: {
+          markerId: marker.id,
+          dueAt: day,
+          checklist: toJsonString(defaultChecklist),
+          assigneeId: null,
+        },
+      });
+
+      created += 1;
+      continue;
+    }
+
+    if (!isCadenceDue(lastTask.dueAt, day, cadence)) {
       continue;
     }
 

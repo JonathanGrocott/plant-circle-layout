@@ -1,60 +1,132 @@
 @import "tailwindcss";
 
 :root {
-  --background: #eceadd;
-  --foreground: #2f3b35;
-  --panel: #f6f2e8;
-  --accent: #649084;
-  --accent-strong: #3e6f63;
-  --highlight: #d19797;
-  --muted: #5b6a63;
+  --pc-font:
+    "system_ui",
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    "Noto Sans",
+    "Liberation Sans",
+    Arial,
+    sans-serif;
+  --pc-text: #000000;
+  --pc-heading: #000000;
+  --pc-link: #191415;
+  --pc-link-hover: #3e3e3e;
+  --pc-bg: #ffffff;
+  --pc-bg-alt: #f7f7f6;
+  --pc-accent: #649084;
+  --pc-accent-contrast: #ffffff;
+  --pc-border: #e7e5dc;
+  --pc-sale: #be8868;
+  --pc-photo-bg-image: url("/brand/plantcircle-calatheas.jpg");
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-noto-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-noto-serif), ui-serif, Georgia, serif;
+  --color-background: var(--pc-bg);
+  --color-foreground: var(--pc-text);
+  --font-sans: var(--pc-font);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 body {
-  background:
-    linear-gradient(160deg, rgb(236 234 221 / 92%), rgb(236 234 221 / 95%)),
-    url("/brand/plantcircle-hero.jpg") center / cover fixed no-repeat;
-  color: var(--foreground);
-  font-family: var(--font-sans);
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 88% 18%, rgb(209 151 151 / 26%), transparent 40%),
-    radial-gradient(circle at 12% 88%, rgb(100 144 132 / 22%), transparent 38%),
-    url("/brand/plantcircle-panel.jpg") right -280px bottom -180px / 860px auto no-repeat;
-  opacity: 0.9;
+  background: var(--pc-bg);
+  color: var(--pc-text);
+  font-family: var(--pc-font);
 }
 
 a {
-  color: var(--accent-strong);
+  color: var(--pc-link);
   text-decoration: none;
 }
 
 a:hover {
-  color: var(--accent);
+  color: var(--pc-link-hover);
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-serif);
-  letter-spacing: -0.01em;
+  color: var(--pc-heading);
+  font-family: var(--pc-font);
+  font-weight: 400;
 }
 
 button {
   cursor: pointer;
+}
+
+/* Map existing emerald utility usage to Plant Circle storefront tokens. */
+.bg-emerald-50 {
+  background-color: var(--pc-bg-alt) !important;
+}
+
+.bg-emerald-100 {
+  background-color: var(--pc-bg-alt) !important;
+}
+
+.bg-emerald-700 {
+  background-color: var(--pc-accent) !important;
+}
+
+.text-emerald-950,
+.text-emerald-900,
+.text-emerald-800,
+.text-emerald-700 {
+  color: var(--pc-text) !important;
+}
+
+.text-emerald-900\/80,
+.text-emerald-900\/70,
+.text-emerald-900\/60,
+.text-emerald-800\/80 {
+  color: rgb(0 0 0 / 0.7) !important;
+}
+
+.border-emerald-900\/20,
+.border-emerald-900\/15,
+.border-emerald-900\/10 {
+  border-color: var(--pc-border) !important;
+}
+
+.border-emerald-700,
+.border-emerald-600 {
+  border-color: var(--pc-accent) !important;
+}
+
+.hover\:border-emerald-700:hover {
+  border-color: var(--pc-accent) !important;
+}
+
+.app-shell {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.9), rgb(247 247 246 / 0.92)),
+    var(--pc-photo-bg-image) center / cover fixed no-repeat;
+}
+
+.plant-header-card {
+  border: 1px solid var(--pc-border);
+  background:
+    linear-gradient(120deg, rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.9)),
+    var(--pc-photo-bg-image) center / cover no-repeat;
+}
+
+.plant-surface-card {
+  border: 1px solid var(--pc-border);
+  background:
+    linear-gradient(115deg, rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.92)),
+    var(--pc-photo-bg-image) center / cover no-repeat;
+}
+
+.plant-form-body {
+  background:
+    linear-gradient(130deg, rgb(255 255 255 / 0.84), rgb(255 255 255 / 0.92)),
+    var(--pc-photo-bg-image) center / cover no-repeat;
+}
+
+.plant-list-card {
+  border: 1px solid var(--pc-border);
+  background: rgb(255 255 255 / 0.9);
 }

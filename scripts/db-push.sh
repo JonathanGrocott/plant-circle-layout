@@ -8,24 +8,19 @@ if [[ -f .env ]]; then
   set +a
 fi
 
-DATABASE_URL_VALUE="${DATABASE_URL:-file:./dev.db}"
-DB_PATH="${DATABASE_URL_VALUE#file:}"
-if [[ "$DB_PATH" == ./* ]]; then
-  DB_PATH="prisma/${DB_PATH#./}"
+if [[ -z "${DATABASE_URL:-}" ]]; then
+  echo "DATABASE_URL is required (Neon URL on Vercel, or local Postgres URL for offline testing)." >&2
+  exit 1
 fi
-mkdir -p "$(dirname "$DB_PATH")"
 
-TMP_SQL="$(mktemp)"
-trap 'rm -f "$TMP_SQL"' EXIT
+if [[ "${DATABASE_URL}" == file:* ]]; then
+  echo "SQLite DATABASE_URL is no longer supported in this project." >&2
+  echo "Use Postgres (Neon on Vercel, or local Postgres for offline testing)." >&2
+  exit 1
+fi
 
-npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > "$TMP_SQL"
-
-sed \
-  -e 's/^CREATE TABLE /CREATE TABLE IF NOT EXISTS /' \
-  -e 's/^CREATE UNIQUE INDEX /CREATE UNIQUE INDEX IF NOT EXISTS /' \
-  -e 's/^CREATE INDEX /CREATE INDEX IF NOT EXISTS /' \
-  "$TMP_SQL" | sqlite3 "$DB_PATH"
+npx prisma db push --schema prisma/schema.prisma
 
 npx prisma generate --schema prisma/schema.prisma >/dev/null
 
-echo "Database schema synced at $DB_PATH"
+echo "Database schema synced via Prisma db push"

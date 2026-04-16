@@ -1,4 +1,4 @@
-# Plant Circle Spatial
+# Plant Circle Layouts
 
 Web-first Next.js PWA for Plant Circle teams to annotate imported 3D floor plans and run recurring plant-care workflows.
 
@@ -10,9 +10,11 @@ Web-first Next.js PWA for Plant Circle teams to annotate imported 3D floor plans
 - 3D marker placement on model surfaces (species + notes + status).
 - Marker editing for `ADMIN`/`DESIGNER` (click marker in 3D or list to edit details).
 - Marker photo uploads with in-scene image rendering for proposal realism.
+- Automatic plant image lookup from Plant Circle catalog during marker creation (plus manual "Auto from Plant Circle" in marker editor).
 - Proposal publishing with expiring read-only share links (`/s/:token`).
 - Recurring care task generation endpoint (cron-ready).
-- Daily task completion workflow.
+- Daily task completion workflow, including deep-link from task to exact 3D marker and in-workspace task completion.
+- Care-aware marker overlays (due/open/clear) and per-marker care history in the workspace side panel.
 - Offline mutation queue (IndexedDB) with sync endpoint (`/api/sync`).
 - Role model: `ADMIN`, `DESIGNER`, `CARE`.
 - Auth via NextAuth (Google + Email magic link when configured, dev credentials fallback in non-production).
@@ -22,7 +24,7 @@ Web-first Next.js PWA for Plant Circle teams to annotate imported 3D floor plans
 
 - Next.js App Router + TypeScript + Tailwind v4
 - React Three Fiber / Three.js / Drei
-- Prisma + SQLite (local dev)
+- Prisma + PostgreSQL (Neon on Vercel, local Postgres for offline testing)
 - NextAuth + Prisma Adapter
 - Vitest + Playwright
 
@@ -40,26 +42,39 @@ npm install
 cp .env.example .env
 ```
 
-3. Generate and sync database schema
+3. Start local Postgres for offline testing
+
+```bash
+npm run db:up
+```
+
+4. Generate and sync database schema
 
 ```bash
 npm run db:generate
 npm run db:push
 ```
 
-4. Seed demo org/users/sites
+5. Seed demo org/users/sites
 
 ```bash
 npm run db:seed
 ```
 
-5. Start the app
+6. Start the app
 
 ```bash
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+Useful local DB commands:
+
+```bash
+npm run db:logs   # tail Postgres logs
+npm run db:down   # stop local Postgres
+```
 
 ## Demo Login
 
@@ -91,8 +106,26 @@ Then verify these key product flows manually:
 4. Upload a marker image and confirm:
    - it appears in the marker side panel
    - it appears as a sprite in the 3D scene
-5. Publish proposal and open share link in read-only mode.
-6. Delete a plan and confirm it is removed from the plans index.
+5. Open `Care Tasks`, click `Open Plant in 3D`, confirm the matching marker is selected, then complete the task from the workspace panel.
+6. Publish proposal and open share link in read-only mode.
+7. Delete a plan and confirm it is removed from the plans index.
+
+## Care Flow Smoke Test (Local)
+
+When validating the “living document” workflow manually, verify these exact steps:
+
+1. Create or open a plan and ensure at least one marker has `wateringCadenceDays` set.
+2. Publish the active revision (`Publish + Share`), which marks that revision as `PUBLISHED`.
+3. Trigger recurrence (local): call `POST /api/cron/recurrence` with `x-cron-secret` header.
+4. Open `Care Tasks` and click `Open Plant in 3D` on the task card.
+5. Complete the task in the workspace `Care Checklist` panel.
+6. Confirm marker care state updates (due/open/clear, last completed timestamp).
+
+If tasks do not appear, use:
+
+- `GET /api/tasks?markerId=<markerId>&status=OPEN&dateWindow=all&planId=<planId>`
+
+to confirm whether tasks exist for that marker independently of UI filters.
 
 ## Core API Contracts
 
@@ -107,9 +140,10 @@ Implemented route handlers:
 - `PATCH /api/markers/:id`
 - `DELETE /api/markers/:id`
 - `POST /api/markers/:id/photos`
+- `POST /api/markers/:id/auto-photo`
 - `POST /api/plans/:id/shares`
 - `GET /s/:token` (page)
-- `GET /api/tasks?assignee=&date=`
+- `GET /api/tasks?assignee=&date=&markerId=&planId=&status=&dateWindow=`
 - `POST /api/tasks/:id/complete`
 - `POST /api/sync`
 - `GET|POST|PUT /api/cron/recurrence`
@@ -125,12 +159,29 @@ Protect cron by setting `CRON_SECRET`. The endpoint accepts either:
 - `Authorization: Bearer <CRON_SECRET>`
 - `x-cron-secret: <CRON_SECRET>`
 
+## Vercel + Neon Setup (V1)
+
+1. In Vercel, add Neon from Marketplace and provision a Postgres database.
+2. Set `DATABASE_URL` in Vercel project environment variables using the Neon connection string.
+3. Deploy. On first deploy (or after schema changes), run:
+
+```bash
+npm run db:push
+```
+
+from your machine against that database URL.
+
 ## Tests
 
 ```bash
 npm run test
 npm run test:e2e
 ```
+
+E2E now includes:
+
+- `tests/e2e/smoke.spec.ts`: sign-in shell renders.
+- `tests/e2e/care-flow.spec.ts`: uploads a valid GLB fixture, creates marker/cadence, publishes revision, runs recurrence, opens exact marker flow, completes care, and verifies status updates.
 
 ## Notes
 

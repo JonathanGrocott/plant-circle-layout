@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 type Site = {
@@ -15,13 +14,23 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
   const [units, setUnits] = useState<"meters" | "feet">("meters");
   const [status, setStatus] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
-  const router = useRouter();
-
   const disabled = useMemo(() => !file || !siteName.trim() || submitting, [file, siteName, submitting]);
+
+  async function readApiError(response: Response, fallback: string) {
+    const body = await response.json().catch(() => null);
+    if (body && typeof body.error === "string" && body.error.trim()) {
+      return body.error;
+    }
+    return `${fallback} (HTTP ${response.status})`;
+  }
 
   const onSubmit = async () => {
     const trimmedSiteName = siteName.trim();
     if (!file || !trimmedSiteName) {
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith(".glb")) {
+      setStatus("Please choose a .glb file.");
       return;
     }
 
@@ -38,7 +47,7 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
       });
 
       if (!uploadResponse.ok) {
-        throw new Error("Failed to create upload session");
+        throw new Error(await readApiError(uploadResponse, "Failed to create upload session"));
       }
 
       const uploadData = (await uploadResponse.json()) as {
@@ -56,7 +65,7 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
       });
 
       if (!putResponse.ok) {
-        throw new Error("Upload failed");
+        throw new Error(await readApiError(putResponse, "Upload failed"));
       }
 
       setStatus("Validating and finalizing model...");
@@ -72,14 +81,12 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
       });
 
       if (!finalizeResponse.ok) {
-        const body = await finalizeResponse.json().catch(() => null);
-        throw new Error(body?.error ?? "Finalize failed");
+        throw new Error(await readApiError(finalizeResponse, "Finalize failed"));
       }
 
       const finalized = (await finalizeResponse.json()) as { planId: string };
       setStatus("Plan created successfully.");
-      router.push(`/plans/${finalized.planId}`);
-      router.refresh();
+      window.location.assign(`/plans/${finalized.planId}`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Upload failed");
     } finally {
@@ -88,20 +95,22 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#3e6f63]/20 bg-[#f6f2e8]/95 shadow-lg">
-      <div className="bg-[linear-gradient(110deg,rgba(47,59,53,0.7),rgba(47,59,53,0.35)),url('/brand/plantcircle-panel.jpg')] bg-cover bg-center px-5 py-5 text-white">
-        <h2 className="text-2xl font-semibold">Import New Floor Plan (.glb)</h2>
-        <p className="mt-2 max-w-3xl text-sm text-white/90">
+    <section className="overflow-hidden rounded-2xl border border-[#e7e5dc] bg-white shadow-sm">
+      <div className="bg-[linear-gradient(110deg,rgba(255,255,255,0.74),rgba(255,255,255,0.9)),url('/brand/plantcircle-calatheas.jpg')] bg-cover bg-center px-5 py-5">
+        <h2 className="text-2xl text-[#191415]">Import New Floor Plan (.glb)</h2>
+        <p className="mt-2 max-w-3xl text-sm text-[#191415]/80">
           Upload a GLB exported from your scanner pipeline, then annotate planting positions and care tasks.
         </p>
       </div>
-      <div className="p-5">
+      <div className="plant-form-body p-5">
         <div className="grid gap-3 md:grid-cols-3">
-          <label className="flex flex-col gap-1 text-sm text-[#2f3b35]">
+          <label className="flex flex-col gap-1 text-sm text-[#191415]">
             Site Name
             <input
-              className="rounded-md border border-emerald-900/20 px-3 py-2"
+              id="site-name"
+              className="rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
               list="site-catalog"
+              name="siteName"
               value={siteName}
               onChange={(event) => setSiteName(event.target.value)}
               placeholder="e.g. Soho Office - Floor 12"
@@ -111,25 +120,29 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
                 <option key={site.id} value={site.name} />
               ))}
             </datalist>
-            <p className="text-xs text-[#5b6a63]">
+            <p className="text-xs text-[#191415]/70">
               Enter a new site name to create it automatically, or pick an existing one from suggestions.
             </p>
           </label>
 
-          <label className="flex flex-col gap-1 text-sm text-[#2f3b35]">
+          <label className="flex flex-col gap-1 text-sm text-[#191415]">
             Site Address (Optional)
             <input
-              className="rounded-md border border-emerald-900/20 px-3 py-2"
+              id="site-address"
+              className="rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
+              name="siteAddress"
               value={siteAddress}
               onChange={(event) => setSiteAddress(event.target.value)}
               placeholder="Client location address"
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-sm text-[#2f3b35]">
+          <label className="flex flex-col gap-1 text-sm text-[#191415]">
             Units
             <select
-              className="rounded-md border border-emerald-900/20 px-3 py-2"
+              id="site-units"
+              className="rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
+              name="units"
               value={units}
               onChange={(event) => setUnits(event.target.value as "meters" | "feet")}
             >
@@ -138,12 +151,14 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
             </select>
           </label>
 
-          <label className="flex flex-col gap-1 text-sm text-[#2f3b35]">
+          <label className="flex flex-col gap-1 text-sm text-[#191415]">
             GLB Model
             <input
-              className="rounded-md border border-emerald-900/20 px-3 py-2"
+              id="glb-model"
+              className="rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
               type="file"
               accept=".glb,model/gltf-binary"
+              name="glbFile"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
           </label>
@@ -151,14 +166,14 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
 
         <div className="mt-4 flex items-center gap-3">
           <button
-            className="rounded-md bg-[#649084] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#3e6f63] disabled:cursor-not-allowed disabled:bg-[#649084]/45"
+            className="rounded-md bg-[#649084] px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={disabled}
             type="button"
             onClick={onSubmit}
           >
             {submitting ? "Working..." : "Create Plan"}
           </button>
-          {status ? <p className="text-sm text-[#5b6a63]">{status}</p> : null}
+          {status ? <p className="text-sm text-[#191415]/70">{status}</p> : null}
         </div>
       </div>
     </section>

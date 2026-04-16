@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Image from "next/image";
 import { signIn } from "next-auth/react";
 
 export default function SignInPage() {
@@ -41,57 +42,66 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-5xl items-center px-4">
-      <section className="w-full overflow-hidden rounded-2xl border border-[#3e6f63]/25 bg-[#f6f2e8]/95 shadow-xl">
-        <div className="bg-[linear-gradient(120deg,rgba(47,59,53,0.78),rgba(47,59,53,0.4)),url('/brand/plantcircle-hero.jpg')] bg-cover bg-center px-8 py-10 text-white">
-          <h1 className="text-4xl font-semibold tracking-tight">Plant Circle Spatial</h1>
-          <p className="mt-2 max-w-2xl text-white/90">
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl items-center px-4 py-10">
+      <section className="w-full overflow-hidden rounded-2xl border border-[#e7e5dc] bg-white shadow-sm">
+        <div className="bg-[linear-gradient(120deg,rgba(255,255,255,0.72),rgba(255,255,255,0.86)),url('/brand/plantcircle-calatheas.jpg')] bg-cover bg-center px-8 py-10">
+          <div className="flex items-center gap-3">
+            <Image
+              alt="Plant Circle"
+              className="h-12 w-12 object-contain"
+              height={48}
+              src="/brand/plantcircle-logo-black.png"
+              width={48}
+            />
+            <h1 className="text-4xl tracking-tight text-[#191415]">Plant Circle Layouts</h1>
+          </div>
+          <p className="mt-3 max-w-2xl text-[#191415]/80">
             Annotate scanned floor plans with plant placements and recurring care workflows.
           </p>
         </div>
         <div className="p-8">
-        <div className="grid gap-4 md:grid-cols-2">
-          <form onSubmit={loginWithEmail} className="space-y-3 rounded-xl border border-[#3e6f63]/20 bg-white/70 p-4">
-            <h2 className="text-sm font-semibold uppercase text-[#2f3b35]">Magic Link</h2>
-            <input
-              className="w-full rounded-md border border-[#3e6f63]/25 bg-white px-3 py-2"
-              type="email"
-              placeholder="you@plantcircle.com"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-            <button className="rounded-md bg-[#649084] px-4 py-2 text-white transition hover:bg-[#3e6f63]" type="submit">
-              Send Magic Link
-            </button>
-          </form>
-
-          <div className="space-y-3 rounded-xl border border-[#3e6f63]/20 bg-white/70 p-4">
-            <h2 className="text-sm font-semibold uppercase text-[#2f3b35]">Google / Dev</h2>
-            <button
-              className="block w-full rounded-md border border-[#649084] px-4 py-2 text-left text-[#2f3b35] transition hover:bg-[#649084]/8"
-              type="button"
-              onClick={() => signIn("google", { callbackUrl: "/app" })}
-            >
-              Continue with Google
-            </button>
-            <form onSubmit={loginWithDevCredentials} className="space-y-2">
+          <div className="grid gap-4 md:grid-cols-2">
+            <form onSubmit={loginWithEmail} className="space-y-3 rounded-xl border border-[#e7e5dc] bg-[#f7f7f6] p-4">
+              <h2 className="text-sm font-semibold uppercase text-[#191415]">Magic Link</h2>
               <input
-                className="w-full rounded-md border border-[#3e6f63]/25 bg-white px-3 py-2"
+                className="w-full rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
                 type="email"
-                placeholder="dev@plantcircle.local"
+                placeholder="you@plantcircle.com"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
               />
-              <button className="w-full rounded-md bg-[#2f3b35] px-4 py-2 text-white transition hover:bg-[#24302b]" type="submit">
-                Development Login
+              <button className="rounded-md bg-[#649084] px-4 py-2 text-white hover:opacity-90" type="submit">
+                Send Magic Link
               </button>
             </form>
-          </div>
-        </div>
 
-        {status ? <p className="mt-4 text-sm text-[#3e6f63]">{status}</p> : null}
+            <div className="space-y-3 rounded-xl border border-[#e7e5dc] bg-[#f7f7f6] p-4">
+              <h2 className="text-sm font-semibold uppercase text-[#191415]">Google / Dev</h2>
+              <button
+                className="block w-full rounded-md border border-[#d1d1d1] bg-white px-4 py-2 text-left text-[#191415] transition hover:border-[#649084]"
+                type="button"
+                onClick={() => signIn("google", { callbackUrl: "/app" })}
+              >
+                Continue with Google
+              </button>
+              <form onSubmit={loginWithDevCredentials} className="space-y-2">
+                <input
+                  className="w-full rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
+                  type="email"
+                  placeholder="dev@plantcircle.local"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
+                <button className="w-full rounded-md bg-[#191415] px-4 py-2 text-white hover:opacity-90" type="submit">
+                  Development Login
+                </button>
+              </form>
+            </div>
+          </div>
+
+          {status ? <p className="mt-4 text-sm text-[#191415]/70">{status}</p> : null}
         </div>
       </section>
     </main>

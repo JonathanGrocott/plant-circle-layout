@@ -1,4 +1,5 @@
 import { endOfDay, startOfDay } from "date-fns";
+import { TaskStatus } from "@prisma/client";
 import { getApiActor } from "@/lib/api-session";
 import { badRequest, ok, unauthorized } from "@/lib/http";
 import { parseJsonString } from "@/lib/json";
@@ -13,23 +14,46 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const dateParam = url.searchParams.get("date");
   const assignee = url.searchParams.get("assignee");
+  const markerId = url.searchParams.get("markerId");
+  const planId = url.searchParams.get("planId");
+  const statusParam = url.searchParams.get("status");
+  const dateWindow = url.searchParams.get("dateWindow") ?? "day";
+
+  if (dateWindow !== "day" && dateWindow !== "all") {
+    return badRequest("Invalid dateWindow query parameter");
+  }
 
   const date = dateParam ? new Date(dateParam) : new Date();
   if (Number.isNaN(date.getTime())) {
     return badRequest("Invalid date query parameter");
   }
 
+  let status: TaskStatus | undefined;
+  if (statusParam) {
+    if (statusParam !== "OPEN" && statusParam !== "DONE" && statusParam !== "SKIPPED") {
+      return badRequest("Invalid status query parameter");
+    }
+    status = statusParam as TaskStatus;
+  }
+
   const tasks = await prisma.careTask.findMany({
     where: {
-      dueAt: {
-        gte: startOfDay(date),
-        lte: endOfDay(date),
-      },
+      ...(dateWindow === "day"
+        ? {
+            dueAt: {
+              gte: startOfDay(date),
+              lte: endOfDay(date),
+            },
+          }
+        : {}),
       ...(assignee ? { assigneeId: assignee } : {}),
+      ...(status ? { status } : {}),
       marker: {
+        ...(markerId ? { id: markerId } : {}),
         revision: {
           plan: {
             organizationId: actor.orgId,
+            ...(planId ? { id: planId } : {}),
           },
         },
       },

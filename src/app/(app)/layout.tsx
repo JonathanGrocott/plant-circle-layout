@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         orgName={membership?.organization.name ?? "Plant Circle"}
         role={session.user.role}
       />
-      <main className="mx-auto w-full max-w-7xl px-4 py-6">{children}</main>
+      <main className="app-shell mx-auto w-full max-w-7xl px-4 py-6">{children}</main>
     </div>
   );
 }
