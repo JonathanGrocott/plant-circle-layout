@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { writeAuditLog } from "@/lib/audit";
 import { getApiActor } from "@/lib/api-session";
-import { parseGlbAndExtractBounds } from "@/lib/glb";
+import { parseModelAndExtractBounds } from "@/lib/glb";
 import { badRequest, forbidden, notFound, ok, unauthorized } from "@/lib/http";
 import { canEditPlans } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -49,10 +49,6 @@ export async function POST(request: Request) {
     return notFound("Upload session not found");
   }
 
-  if (!upload.consumedAt) {
-    return badRequest("Upload is not complete yet");
-  }
-
   let site = null as null | { id: string; name: string; organizationId: string; address: string | null };
   if (parsed.data.siteId) {
     site = await prisma.site.findFirst({
@@ -95,8 +91,15 @@ export async function POST(request: Request) {
     return badRequest("Uploaded file could not be found in storage");
   }
 
+  if (!upload.consumedAt) {
+    await prisma.uploadSession.update({
+      where: { id: upload.id },
+      data: { consumedAt: new Date() },
+    });
+  }
+
   const file = await readObject(upload.objectKey);
-  const inspection = parseGlbAndExtractBounds(file);
+  const inspection = parseModelAndExtractBounds(upload.fileName, file);
 
   const result = await prisma.$transaction(async (tx) => {
     const plan = await tx.planModel.create({
