@@ -15,7 +15,7 @@ export async function PUT(request: Request, context: { params: Promise<{ token: 
   }
 
   const bytes = Buffer.from(await request.arrayBuffer());
-  if (bytes.byteLength < 20) {
+  if (bytes.byteLength < 2) {
     return badRequest("Uploaded file is too small");
   }
 

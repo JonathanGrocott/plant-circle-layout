@@ -88,10 +88,10 @@ test("care workflow: upload GLB, open exact plant, complete task, reflect in wor
   expect(loginResponse.ok()).toBeTruthy();
 
   await page.goto("/app");
-  await expect(page.getByText("Import New Floor Plan (.glb)")).toBeVisible();
+  await expect(page.getByText("Import New Floor Plan (.glb / .gltf)")).toBeVisible();
 
   await page.getByLabel("Site Name").fill(siteName);
-  await page.getByLabel("GLB Model").setInputFiles({
+  await page.getByLabel("3D Model").setInputFiles({
     name: `e2e-${runId}.glb`,
     mimeType: "model/gltf-binary",
     buffer: createTriangleGlbBuffer(),

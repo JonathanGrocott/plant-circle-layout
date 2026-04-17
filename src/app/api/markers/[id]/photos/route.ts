@@ -57,7 +57,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
   const imageUrl = `/api/images/${objectKey}`;
   const currentPhotos = parseJsonString<string[]>(marker.photos, []);
-  const nextPhotos = [...currentPhotos, imageUrl].slice(-8);
+  const nextPhotos = [imageUrl, ...currentPhotos.filter((photo) => photo !== imageUrl)].slice(0, 8);
 
   await prisma.plantMarker.update({
     where: { id },

@@ -85,6 +85,7 @@ export default async function TasksPage() {
             siteName: task.marker.revision.plan.site.name,
           },
           completedAt: task.completedAt?.toISOString() ?? null,
+          proofPhotos: parseJsonString<string[]>(task.proofPhotos, []),
         }))}
       />
     </div>

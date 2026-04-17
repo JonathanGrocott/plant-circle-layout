@@ -7,7 +7,15 @@ import { getProviders, signIn } from "next-auth/react";
 export default function SignInPage() {
   const [email, setEmail] = useState("");
   const [devEmail, setDevEmail] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(() => {
+    if (typeof window === "undefined") {
+      return "";
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const error = params.get("error");
+    return error ? `Sign-in error: ${error}` : "";
+  });
   const [providerIds, setProviderIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -17,16 +25,6 @@ export default function SignInPage() {
     }
 
     void loadProviders();
-  }, []);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const error = params.get("error");
-    if (!error) {
-      return;
-    }
-
-    setStatus(`Sign-in error: ${error}`);
   }, []);
 
   const hasEmailProvider = providerIds.includes("email");

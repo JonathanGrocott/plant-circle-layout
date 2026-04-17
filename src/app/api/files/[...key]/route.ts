@@ -1,5 +1,6 @@
 import { hashToken } from "@/lib/crypto";
 import { auth } from "@/lib/auth";
+import { getModelMimeType } from "@/lib/glb";
 import { forbidden, notFound } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { objectExists, readObject } from "@/lib/storage";
@@ -57,7 +58,7 @@ export async function GET(request: Request, context: { params: Promise<{ key: st
   return new Response(bytes, {
     status: 200,
     headers: {
-      "Content-Type": "model/gltf-binary",
+      "Content-Type": getModelMimeType(objectKey),
       "Cache-Control": "private, max-age=60",
     },
   });
