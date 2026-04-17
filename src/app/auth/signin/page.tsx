@@ -1,12 +1,27 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
-import { signIn } from "next-auth/react";
+import { getProviders, signIn } from "next-auth/react";
 
 export default function SignInPage() {
   const [email, setEmail] = useState("");
+  const [devEmail, setDevEmail] = useState("");
   const [status, setStatus] = useState("");
+  const [providerIds, setProviderIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    async function loadProviders() {
+      const providers = await getProviders();
+      setProviderIds(providers ? Object.keys(providers) : []);
+    }
+
+    void loadProviders();
+  }, []);
+
+  const hasEmailProvider = providerIds.includes("email");
+  const hasGoogleProvider = providerIds.includes("google");
+  const hasCredentialsProvider = providerIds.includes("credentials");
 
   async function loginWithEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,7 +46,7 @@ export default function SignInPage() {
     setStatus("");
 
     const result = await signIn("credentials", {
-      email,
+      email: devEmail,
       callbackUrl: "/app",
       redirect: true,
     });
@@ -61,43 +76,52 @@ export default function SignInPage() {
         </div>
         <div className="p-8">
           <div className="grid gap-4 md:grid-cols-2">
-            <form onSubmit={loginWithEmail} className="space-y-3 rounded-xl border border-[#e7e5dc] bg-[#f7f7f6] p-4">
-              <h2 className="text-sm font-semibold uppercase text-[#191415]">Magic Link</h2>
-              <input
-                className="w-full rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
-                type="email"
-                placeholder="you@plantcircle.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-              <button className="rounded-md bg-[#649084] px-4 py-2 text-white hover:opacity-90" type="submit">
-                Send Magic Link
-              </button>
-            </form>
-
-            <div className="space-y-3 rounded-xl border border-[#e7e5dc] bg-[#f7f7f6] p-4">
-              <h2 className="text-sm font-semibold uppercase text-[#191415]">Google / Dev</h2>
-              <button
-                className="block w-full rounded-md border border-[#d1d1d1] bg-white px-4 py-2 text-left text-[#191415] transition hover:border-[#649084]"
-                type="button"
-                onClick={() => signIn("google", { callbackUrl: "/app" })}
-              >
-                Continue with Google
-              </button>
-              <form onSubmit={loginWithDevCredentials} className="space-y-2">
+            {hasEmailProvider ? (
+              <form onSubmit={loginWithEmail} className="space-y-3 rounded-xl border border-[#e7e5dc] bg-[#f7f7f6] p-4">
+                <h2 className="text-sm font-semibold uppercase text-[#191415]">Magic Link</h2>
                 <input
                   className="w-full rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
                   type="email"
-                  placeholder="dev@plantcircle.local"
+                  placeholder="you@plantcircle.com"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   required
                 />
-                <button className="w-full rounded-md bg-[#191415] px-4 py-2 text-white hover:opacity-90" type="submit">
-                  Development Login
+                <button className="rounded-md bg-[#649084] px-4 py-2 text-white hover:opacity-90" type="submit">
+                  Send Magic Link
                 </button>
               </form>
+            ) : null}
+
+            <div className="space-y-3 rounded-xl border border-[#e7e5dc] bg-[#f7f7f6] p-4">
+              <h2 className="text-sm font-semibold uppercase text-[#191415]">Google / Dev</h2>
+              {hasGoogleProvider ? (
+                <button
+                  className="block w-full rounded-md border border-[#d1d1d1] bg-white px-4 py-2 text-left text-[#191415] transition hover:border-[#649084]"
+                  type="button"
+                  onClick={() => signIn("google", { callbackUrl: "/app" })}
+                >
+                  Continue with Google
+                </button>
+              ) : null}
+              {hasCredentialsProvider ? (
+                <form onSubmit={loginWithDevCredentials} className="space-y-2">
+                  <input
+                    className="w-full rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
+                    type="email"
+                    placeholder="dev@plantcircle.local"
+                    value={devEmail}
+                    onChange={(event) => setDevEmail(event.target.value)}
+                    required
+                  />
+                  <button className="w-full rounded-md bg-[#191415] px-4 py-2 text-white hover:opacity-90" type="submit">
+                    Development Login
+                  </button>
+                </form>
+              ) : null}
+              {!hasGoogleProvider && !hasCredentialsProvider ? (
+                <p className="text-sm text-[#191415]/70">No interactive sign-in providers are currently configured.</p>
+              ) : null}
             </div>
           </div>
 
