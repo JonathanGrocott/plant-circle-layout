@@ -6,6 +6,35 @@ export type BoundingBox = {
   max: [number, number, number];
 };
 
+export function isSupportedModelFileName(fileName: string) {
+  const lower = fileName.toLowerCase();
+  return lower.endsWith(".glb") || lower.endsWith(".gltf");
+}
+
+export function getModelMimeType(fileNameOrObjectKey: string) {
+  const lower = fileNameOrObjectKey.toLowerCase();
+  if (lower.endsWith(".gltf")) {
+    return "model/gltf+json";
+  }
+  return "model/gltf-binary";
+}
+
+export function parseModelAndExtractBounds(fileName: string, buffer: Buffer): {
+  bbox: BoundingBox;
+  vertexAccessorCount: number;
+  totalBytes: number;
+} {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith(".gltf")) {
+    return parseGltfAndExtractBounds(buffer);
+  }
+  if (lower.endsWith(".glb")) {
+    return parseGlbAndExtractBounds(buffer);
+  }
+
+  throw new Error("Unsupported file format. Please upload a .glb or .gltf file");
+}
+
 export function parseGlbAndExtractBounds(buffer: Buffer): {
   bbox: BoundingBox;
   vertexAccessorCount: number;
@@ -62,6 +91,39 @@ export function parseGlbAndExtractBounds(buffer: Buffer): {
   };
 }
 
+export function parseGltfAndExtractBounds(buffer: Buffer): {
+  bbox: BoundingBox;
+  vertexAccessorCount: number;
+  totalBytes: number;
+} {
+  if (buffer.length < 2) {
+    throw new Error("glTF file too small to be valid");
+  }
+
+  const jsonText = buffer.toString("utf8");
+  const gltf = JSON.parse(jsonText) as {
+    accessors?: Array<{ min?: number[]; max?: number[]; type?: string }>;
+    buffers?: Array<{ uri?: string }>;
+    images?: Array<{ uri?: string }>;
+  };
+
+  ensureNoExternalUris(gltf.buffers?.map((bufferEntry) => bufferEntry.uri));
+  ensureNoExternalUris(gltf.images?.map((imageEntry) => imageEntry.uri));
+
+  const bounds = gltf.accessors
+    ?.filter((a) => a.type === "VEC3" && a.min?.length === 3 && a.max?.length === 3)
+    .map((a) => ({ min: a.min as [number, number, number], max: a.max as [number, number, number] }));
+
+  const bbox = aggregateBounds(bounds ?? []);
+  ensureBoundsSafe(bbox);
+
+  return {
+    bbox,
+    vertexAccessorCount: bounds?.length ?? 0,
+    totalBytes: buffer.length,
+  };
+}
+
 function aggregateBounds(parts: BoundingBox[]): BoundingBox {
   if (parts.length === 0) {
     return {
@@ -92,6 +154,24 @@ function ensureBoundsSafe(bbox: BoundingBox) {
 
     if (Math.abs(value) > 100000) {
       throw new Error("Model appears too large or malformed");
+    }
+  }
+}
+
+function ensureNoExternalUris(uris: Array<string | undefined> | undefined) {
+  if (!uris) {
+    return;
+  }
+
+  for (const uri of uris) {
+    if (!uri) {
+      continue;
+    }
+
+    if (!uri.startsWith("data:")) {
+      throw new Error(
+        "This .gltf references external files. Please export as .glb from Polycam, or use embedded .gltf resources.",
+      );
     }
   }
 }
