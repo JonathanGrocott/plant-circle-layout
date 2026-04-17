@@ -56,6 +56,25 @@ export default function SignInPage() {
     }
   }
 
+  async function loginWithGoogle() {
+    setStatus("");
+    const result = await signIn("google", {
+      callbackUrl: "/app",
+      redirect: false,
+    });
+
+    if (result?.error) {
+      setStatus(`Google sign-in failed: ${result.error}`);
+      return;
+    }
+
+    if (result?.url) {
+      window.location.assign(result.url);
+    } else {
+      setStatus("Google sign-in could not start. Check auth configuration and try again.");
+    }
+  }
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl items-center px-4 py-10">
       <section className="w-full overflow-hidden rounded-2xl border border-[#e7e5dc] bg-white shadow-sm">
@@ -99,7 +118,7 @@ export default function SignInPage() {
                 <button
                   className="block w-full rounded-md border border-[#d1d1d1] bg-white px-4 py-2 text-left text-[#191415] transition hover:border-[#649084]"
                   type="button"
-                  onClick={() => signIn("google", { callbackUrl: "/app" })}
+                  onClick={loginWithGoogle}
                 >
                   Continue with Google
                 </button>
