@@ -2,9 +2,13 @@
 
 Web-first Next.js PWA for Plant Circle teams to annotate imported 3D floor plans and run recurring plant-care workflows.
 
+## Product Flows
+
+- Updated user stories and flow definitions: [docs/user-stories.md](docs/user-stories.md)
+
 ## What This MVP Includes
 
-- GLB-only model intake (`.glb`) with validation and bounds extraction.
+- GLB and glTF model intake (`.glb`, `.gltf`) with validation and bounds extraction.
 - Site-aware intake: choose an existing site or type a new site name to auto-create it during import.
 - Plan/revision model with immutable revision history.
 - 3D marker placement on model surfaces (species + notes + status).
@@ -14,6 +18,7 @@ Web-first Next.js PWA for Plant Circle teams to annotate imported 3D floor plans
 - Proposal publishing with expiring read-only share links (`/s/:token`).
 - Recurring care task generation endpoint (cron-ready).
 - Daily task completion workflow, including deep-link from task to exact 3D marker and in-workspace task completion.
+- Care task proof-photo uploads from both task board and workspace completion flow (with latest photo reflected on marker media).
 - Care-aware marker overlays (due/open/clear) and per-marker care history in the workspace side panel.
 - Offline mutation queue (IndexedDB) with sync endpoint (`/api/sync`).
 - Role model: `ADMIN`, `DESIGNER`, `CARE`.
@@ -100,8 +105,8 @@ npm run test:e2e
 
 Then verify these key product flows manually:
 
-1. Import GLB and attach it to an existing site.
-2. Import GLB with a new site name and confirm new site appears on future imports.
+1. Import GLB or embedded glTF and attach it to an existing site.
+2. Import GLB or embedded glTF with a new site name and confirm new site appears on future imports.
 3. Open a plan, place marker, click marker, edit details, and save.
 4. Upload a marker image and confirm:
    - it appears in the marker side panel
@@ -163,7 +168,8 @@ Protect cron by setting `CRON_SECRET`. The endpoint accepts either:
 
 1. In Vercel, add Neon from Marketplace and provision a Postgres database.
 2. Set `DATABASE_URL` in Vercel project environment variables using the Neon connection string.
-3. Deploy. On first deploy (or after schema changes), run:
+3. Set `BLOB_READ_WRITE_TOKEN` in Vercel project environment variables (from Vercel Blob) for durable model storage and large `.glb` uploads.
+4. Deploy. On first deploy (or after schema changes), run:
 
 ```bash
 npm run db:push
@@ -185,7 +191,7 @@ E2E now includes:
 
 ## Notes
 
-- Storage is file-based under `data/uploads` for local MVP development.
-- Production should replace local storage with EU-region object storage and signed uploads.
-- GLB-only import is intentional for MVP. Multi-format conversion (FBX/OBJ/USDZ/STL/PLY/LAS) is a Phase 2 extension.
+- Local development stores uploads under `data/uploads`.
+- On Vercel, set `BLOB_READ_WRITE_TOKEN` to enable direct client uploads to Blob (avoids 4.5MB function body limits) and durable file storage.
+- `.glb` and embedded `.gltf` are supported in MVP. Multi-format conversion (FBX/OBJ/USDZ/STL/PLY/LAS) remains a Phase 2 extension.
 - The UI theme aligns with Plant Circle visual direction (serif headings, warm-neutral backgrounds, botanical imagery).

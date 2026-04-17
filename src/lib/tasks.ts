@@ -108,7 +108,7 @@ export function taskCompletionPayload(input: {
   completedById: string;
   proofPhotos?: string[];
 }): Prisma.CareTaskUpdateInput {
-  return {
+  const payload: Prisma.CareTaskUpdateInput = {
     status: "DONE",
     completedBy: {
       connect: {
@@ -116,8 +116,13 @@ export function taskCompletionPayload(input: {
       },
     },
     completedAt: new Date(),
-    proofPhotos: toJsonString(input.proofPhotos ?? []),
   };
+
+  if (input.proofPhotos) {
+    payload.proofPhotos = toJsonString(input.proofPhotos);
+  }
+
+  return payload;
 }
 
 export function roleCanCompleteTask(role: AppRole) {

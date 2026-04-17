@@ -19,30 +19,57 @@ type TaskItem = {
     siteName: string;
   };
   completedAt: string | null;
+  proofPhotos: string[];
 };
 
 export function TasksBoard({ initialTasks }: { initialTasks: TaskItem[] }) {
   const router = useRouter();
   const { enqueueMutation, queuedCount, flushQueue } = useOfflineSync();
   const [status, setStatus] = useState("");
+  const [proofFiles, setProofFiles] = useState<Record<string, File | null>>({});
 
   async function completeTask(taskId: string) {
+    const proofFile = proofFiles[taskId] ?? null;
+    let uploadedProofPhotos: string[] | undefined;
+
     try {
+      if (proofFile) {
+        const form = new FormData();
+        form.append("file", proofFile);
+
+        const uploadResponse = await fetch(`/api/tasks/${taskId}/proof-photos`, {
+          method: "POST",
+          body: form,
+        });
+
+        if (!uploadResponse.ok) {
+          throw new Error("Proof photo upload failed");
+        }
+
+        const uploadBody = (await uploadResponse.json()) as { imageUrl?: string };
+        uploadedProofPhotos = uploadBody.imageUrl ? [uploadBody.imageUrl] : undefined;
+      }
+
       const response = await fetch(`/api/tasks/${taskId}/complete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ proofPhotos: [] }),
+        body: JSON.stringify(uploadedProofPhotos ? { proofPhotos: uploadedProofPhotos } : {}),
       });
 
       if (!response.ok) {
         throw new Error("Task completion failed");
       }
 
+      setProofFiles((current) => ({ ...current, [taskId]: null }));
       setStatus("Task completed.");
       router.refresh();
     } catch {
-      await enqueueMutation("COMPLETE_TASK", { taskId, proofPhotos: [] });
-      setStatus("Offline: task completion queued.");
+      await enqueueMutation("COMPLETE_TASK", { taskId });
+      setStatus(
+        proofFile
+          ? "Offline: task completion queued (proof photo upload skipped until online)."
+          : "Offline: task completion queued.",
+      );
     }
   }
 
@@ -87,6 +114,17 @@ export function TasksBoard({ initialTasks }: { initialTasks: TaskItem[] }) {
               >
                 Open Plant in 3D
               </a>
+              <input
+                className="max-w-[220px] rounded-md border border-emerald-700/25 bg-white px-2 py-2 text-xs text-emerald-900"
+                type="file"
+                accept="image/*"
+                onChange={(event) =>
+                  setProofFiles((current) => ({
+                    ...current,
+                    [task.id]: event.target.files?.[0] ?? null,
+                  }))
+                }
+              />
               {task.status !== "DONE" ? (
                 <button
                   className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-medium text-white"
@@ -99,6 +137,18 @@ export function TasksBoard({ initialTasks }: { initialTasks: TaskItem[] }) {
                 <p className="text-sm text-emerald-800">Completed {task.completedAt ?? ""}</p>
               )}
             </div>
+            {task.proofPhotos.length > 0 ? (
+              <div className="mt-3">
+                <p className="text-xs text-emerald-900/70">Latest care photo</p>
+                {/* eslint-disable-next-line @next/next/no-img-element -- task proof photos are dynamic URLs from local storage route. */}
+                <img
+                  alt={`${task.marker.species} care proof`}
+                  className="mt-1 h-24 w-24 rounded border border-emerald-900/15 object-cover"
+                  loading="lazy"
+                  src={task.proofPhotos[0]}
+                />
+              </div>
+            ) : null}
           </article>
         ))}
       </div>

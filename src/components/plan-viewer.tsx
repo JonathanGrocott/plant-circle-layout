@@ -26,6 +26,8 @@ type MarkerView = {
 type PlanViewerProps = {
   modelUrl: string;
   markers: MarkerView[];
+  showGrid?: boolean;
+  onToggleGrid?: () => void;
   placeMode?: boolean;
   onPickSurface?: (position: Vec3, normal: Vec3) => void;
   selectedMarkerId?: string;
@@ -51,7 +53,7 @@ function LoadedModel({
     return (
       <Html center>
         <div className="rounded-md bg-amber-50/95 px-3 py-2 text-xs text-amber-800 shadow">
-          This GLB has no renderable scene nodes.
+          This model has no renderable scene nodes.
         </div>
       </Html>
     );
@@ -193,7 +195,7 @@ function ViewerStatusOverlay() {
     return (
       <Html center>
         <div className="rounded-md bg-red-50/95 px-3 py-2 text-xs text-red-700 shadow">
-          Unable to load this GLB. Re-upload the file and try again.
+          Unable to load this model. Re-upload the file and try again.
         </div>
       </Html>
     );
@@ -215,6 +217,8 @@ function ViewerStatusOverlay() {
 export function PlanViewer({
   modelUrl,
   markers,
+  showGrid: controlledShowGrid,
+  onToggleGrid,
   placeMode = false,
   onPickSurface,
   selectedMarkerId,
@@ -222,16 +226,33 @@ export function PlanViewer({
   shareToken,
   className,
 }: PlanViewerProps) {
+  const [internalShowGrid, setInternalShowGrid] = useState(true);
+  const showGrid = controlledShowGrid ?? internalShowGrid;
+  const toggleGrid = onToggleGrid ?? (() => setInternalShowGrid((value) => !value));
+  const showCanvasGridToggle = !onToggleGrid;
   const resolvedUrl = shareToken
     ? `${modelUrl}${modelUrl.includes("?") ? "&" : "?"}shareToken=${encodeURIComponent(shareToken)}`
     : modelUrl;
 
   return (
-    <div className={`plant-surface-card h-[60vh] min-h-[480px] w-full overflow-hidden rounded-2xl ${className ?? ""}`}>
+    <div
+      className={`plant-surface-card relative h-[60vh] min-h-[480px] w-full overflow-hidden rounded-2xl ${className ?? ""}`}
+    >
+      {showCanvasGridToggle ? (
+        <div className="pointer-events-none absolute bottom-3 left-1/2 z-30 -translate-x-1/2">
+          <button
+            className="pointer-events-auto rounded-md border border-emerald-900/20 bg-white/95 px-3 py-1.5 text-xs font-medium text-emerald-900 shadow-sm backdrop-blur transition hover:bg-white"
+            type="button"
+            onClick={toggleGrid}
+          >
+            {showGrid ? "Hide Grid" : "Show Grid"}
+          </button>
+        </div>
+      ) : null}
       <Canvas camera={{ position: [4, 4, 4], fov: 45 }} gl={{ alpha: true }} style={{ background: "transparent" }}>
         <ambientLight intensity={0.6} />
         <directionalLight position={[3, 4, 2]} intensity={1.2} />
-        <gridHelper args={[40, 40, "#14532d", "#86efac"]} />
+        {showGrid ? <gridHelper args={[40, 40, "#14532d", "#86efac"]} /> : null}
         <OrbitControls makeDefault enablePan enableRotate enableZoom />
 
         <Suspense fallback={null}>

@@ -22,6 +22,7 @@ type MarkerTask = {
   dueAt: string;
   checklist: string[];
   completedAt: string | null;
+  proofPhotos: string[];
 };
 
 type CatalogSuggestion = {
@@ -69,6 +70,7 @@ export function PlanWorkspace({ planId, modelUrl, revisions, canEdit, canPublish
   const [newCadenceDays, setNewCadenceDays] = useState("");
   const [notes, setNotes] = useState("");
   const [placeMode, setPlaceMode] = useState(false);
+  const [showGrid, setShowGrid] = useState(true);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [shareUrl, setShareUrl] = useState<string>("");
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -89,6 +91,7 @@ export function PlanWorkspace({ planId, modelUrl, revisions, canEdit, canPublish
   const [markerTasks, setMarkerTasks] = useState<MarkerTask[]>([]);
   const [loadingMarkerTasks, setLoadingMarkerTasks] = useState(false);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
+  const [taskProofFiles, setTaskProofFiles] = useState<Record<string, File | null>>({});
   const [revisionNotesDraft, setRevisionNotesDraft] = useState("");
 
   const selectedRevision = useMemo(
@@ -505,24 +508,49 @@ export function PlanWorkspace({ planId, modelUrl, revisions, canEdit, canPublish
   }
 
   async function completeTaskFromWorkspace(taskId: string) {
+    const proofFile = taskProofFiles[taskId] ?? null;
+    let uploadedProofPhotos: string[] | undefined;
+
     try {
       setCompletingTaskId(taskId);
+      if (proofFile) {
+        const form = new FormData();
+        form.append("file", proofFile);
+
+        const uploadResponse = await fetch(`/api/tasks/${taskId}/proof-photos`, {
+          method: "POST",
+          body: form,
+        });
+
+        if (!uploadResponse.ok) {
+          throw new Error("task-proof-upload-failed");
+        }
+
+        const uploadBody = (await uploadResponse.json()) as { imageUrl?: string };
+        uploadedProofPhotos = uploadBody.imageUrl ? [uploadBody.imageUrl] : undefined;
+      }
+
       const response = await fetch(`/api/tasks/${taskId}/complete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ proofPhotos: [] }),
+        body: JSON.stringify(uploadedProofPhotos ? { proofPhotos: uploadedProofPhotos } : {}),
       });
 
       if (!response.ok) {
         throw new Error("task-complete-failed");
       }
 
+      setTaskProofFiles((current) => ({ ...current, [taskId]: null }));
       setStatusMessage("Care task completed.");
       await loadMarkerTasks(selectedMarkerId);
       router.refresh();
     } catch {
-      await enqueueMutation("COMPLETE_TASK", { taskId, proofPhotos: [] });
-      setStatusMessage("Offline: care task completion queued.");
+      await enqueueMutation("COMPLETE_TASK", { taskId });
+      setStatusMessage(
+        proofFile
+          ? "Offline: care task completion queued (proof photo upload skipped until online)."
+          : "Offline: care task completion queued.",
+      );
     } finally {
       setCompletingTaskId(null);
     }
@@ -579,6 +607,8 @@ export function PlanWorkspace({ planId, modelUrl, revisions, canEdit, canPublish
           nextDueAt: marker.care.nextDueAt,
           lastCompletedAt: marker.care.lastCompletedAt,
         }))}
+        showGrid={showGrid}
+        onToggleGrid={() => setShowGrid((prev) => !prev)}
         placeMode={placeMode}
         onPickSurface={createMarker}
         selectedMarkerId={selectedMarkerId ?? undefined}
@@ -596,6 +626,21 @@ export function PlanWorkspace({ planId, modelUrl, revisions, canEdit, canPublish
             {placeMode ? "Cancel Placement" : "Place Marker"}
           </button>
         ) : null}
+        <button
+          className="relative overflow-hidden rounded-md border border-emerald-700 bg-white/90 px-3 py-2 pl-9 text-sm font-medium text-emerald-800"
+          onClick={() => setShowGrid((prev) => !prev)}
+          type="button"
+        >
+          <span
+            aria-hidden
+            className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-[3px] border border-emerald-700/50 bg-emerald-50"
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(0deg, transparent 0, transparent 3px, rgba(16,85,60,0.3) 3px, rgba(16,85,60,0.3) 4px), repeating-linear-gradient(90deg, transparent 0, transparent 3px, rgba(16,85,60,0.3) 3px, rgba(16,85,60,0.3) 4px)",
+            }}
+          />
+          {showGrid ? "Hide Grid" : "Show Grid"}
+        </button>
         {canEdit ? (
           <button
             className="rounded-md border border-emerald-700 bg-white/90 px-3 py-2 text-sm font-medium text-emerald-800"
@@ -836,6 +881,32 @@ export function PlanWorkspace({ planId, modelUrl, revisions, canEdit, canPublish
                         >
                           {completingTaskId === task.id ? "Completing..." : "Complete Task"}
                         </button>
+                        <div className="mt-2 flex flex-col gap-2">
+                          <input
+                            className="w-full rounded-md border border-emerald-900/20 px-2 py-2 text-xs text-emerald-900"
+                            type="file"
+                            accept="image/*"
+                            onChange={(event) =>
+                              setTaskProofFiles((current) => ({
+                                ...current,
+                                [task.id]: event.target.files?.[0] ?? null,
+                              }))
+                            }
+                          />
+                          {task.proofPhotos.length > 0 ? (
+                            <div>
+                              <p className="text-[11px] text-emerald-900/70">Latest care photo</p>
+                              <Image
+                                alt={`${selectedMarker.species} care proof`}
+                                className="mt-1 h-16 w-16 rounded object-cover"
+                                src={task.proofPhotos[0]}
+                                width={64}
+                                height={64}
+                                unoptimized
+                              />
+                            </div>
+                          ) : null}
+                        </div>
                       </article>
                     ))}
                   </div>

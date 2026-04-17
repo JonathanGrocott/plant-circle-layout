@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseGlbAndExtractBounds } from "@/lib/glb";
+import { parseGlbAndExtractBounds, parseGltfAndExtractBounds } from "@/lib/glb";
 
 function createMinimalGlb(): Buffer {
   const json = {
@@ -43,5 +43,39 @@ describe("glb inspection", () => {
   it("rejects invalid magic", () => {
     const bad = Buffer.from("not-a-glb");
     expect(() => parseGlbAndExtractBounds(bad)).toThrow();
+  });
+});
+
+describe("gltf inspection", () => {
+  it("extracts bounding box from accessor min/max", () => {
+    const gltf = Buffer.from(
+      JSON.stringify({
+        asset: { version: "2.0" },
+        accessors: [
+          {
+            type: "VEC3",
+            min: [-3, -2, -1],
+            max: [7, 8, 9],
+          },
+        ],
+      }),
+      "utf8",
+    );
+
+    const result = parseGltfAndExtractBounds(gltf);
+    expect(result.bbox.min).toEqual([-3, -2, -1]);
+    expect(result.bbox.max).toEqual([7, 8, 9]);
+  });
+
+  it("rejects external resource references", () => {
+    const gltf = Buffer.from(
+      JSON.stringify({
+        asset: { version: "2.0" },
+        buffers: [{ uri: "scene.bin" }],
+      }),
+      "utf8",
+    );
+
+    expect(() => parseGltfAndExtractBounds(gltf)).toThrow(/external files/i);
   });
 });

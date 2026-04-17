@@ -40,7 +40,7 @@ test("plan lifecycle: create, open (GLB served), delete", async ({ page }) => {
   await page.waitForURL("**/app");
 
   await page.getByLabel("Site Name").fill(siteName);
-  await page.getByLabel("GLB Model").setInputFiles({
+  await page.getByLabel("3D Model").setInputFiles({
     name: fileName,
     mimeType: "model/gltf-binary",
     buffer: createMinimalGlbBuffer(),

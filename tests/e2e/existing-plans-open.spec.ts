@@ -44,7 +44,7 @@ test("existing plan cards open workspace successfully", async ({ page }) => {
   if (count === 0) {
     const runId = Date.now().toString();
     await page.getByLabel("Site Name").fill(`E2E Existing ${runId}`);
-    await page.getByLabel("GLB Model").setInputFiles({
+    await page.getByLabel("3D Model").setInputFiles({
       name: `existing-${runId}.glb`,
       mimeType: "model/gltf-binary",
       buffer: createMinimalGlbBuffer(),
