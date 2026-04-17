@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { upload } from "@vercel/blob/client";
 
 type Site = {
   id: string;
@@ -29,8 +30,9 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
     if (!file || !trimmedSiteName) {
       return;
     }
-    if (!file.name.toLowerCase().endsWith(".glb")) {
-      setStatus("Please choose a .glb file.");
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith(".glb") && !lowerName.endsWith(".gltf")) {
+      setStatus("Please choose a .glb or .gltf file.");
       return;
     }
 
@@ -43,7 +45,10 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
       const uploadResponse = await fetch("/api/models/upload-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileName: file.name, contentType: file.type || "model/gltf-binary" }),
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type || (lowerName.endsWith(".gltf") ? "model/gltf+json" : "model/gltf-binary"),
+        }),
       });
 
       if (!uploadResponse.ok) {
@@ -53,19 +58,34 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
       const uploadData = (await uploadResponse.json()) as {
         uploadId: string;
         uploadUrl: string;
+        uploadProvider?: "local" | "blob-client";
+        uploadPathname?: string;
       };
 
       setStatus("Uploading model bytes...");
-      const putResponse = await fetch(uploadData.uploadUrl, {
-        method: "PUT",
-        headers: {
-          "Content-Type": file.type || "model/gltf-binary",
-        },
-        body: file,
-      });
+      if (uploadData.uploadProvider === "blob-client") {
+        if (!uploadData.uploadPathname) {
+          throw new Error("Upload session is missing blob pathname");
+        }
 
-      if (!putResponse.ok) {
-        throw new Error(await readApiError(putResponse, "Upload failed"));
+        await upload(uploadData.uploadPathname, file, {
+          access: "public",
+          handleUploadUrl: uploadData.uploadUrl,
+          clientPayload: JSON.stringify({ uploadId: uploadData.uploadId }),
+          multipart: true,
+        });
+      } else {
+        const putResponse = await fetch(uploadData.uploadUrl, {
+          method: "PUT",
+          headers: {
+            "Content-Type": file.type || (lowerName.endsWith(".gltf") ? "model/gltf+json" : "model/gltf-binary"),
+          },
+          body: file,
+        });
+
+        if (!putResponse.ok) {
+          throw new Error(await readApiError(putResponse, "Upload failed"));
+        }
       }
 
       setStatus("Validating and finalizing model...");
@@ -97,9 +117,9 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-[#e7e5dc] bg-white shadow-sm">
       <div className="bg-[linear-gradient(110deg,rgba(255,255,255,0.74),rgba(255,255,255,0.9)),url('/brand/plantcircle-calatheas.jpg')] bg-cover bg-center px-5 py-5">
-        <h2 className="text-2xl text-[#191415]">Import New Floor Plan (.glb)</h2>
+        <h2 className="text-2xl text-[#191415]">Import New Floor Plan (.glb / .gltf)</h2>
         <p className="mt-2 max-w-3xl text-sm text-[#191415]/80">
-          Upload a GLB exported from your scanner pipeline, then annotate planting positions and care tasks.
+          Upload a GLB or embedded glTF exported from your scanner pipeline, then annotate planting positions and care tasks.
         </p>
       </div>
       <div className="plant-form-body p-5">
@@ -152,12 +172,12 @@ export function UploadModelCard({ sites }: { sites: Site[] }) {
           </label>
 
           <label className="flex flex-col gap-1 text-sm text-[#191415]">
-            GLB Model
+            3D Model
             <input
               id="glb-model"
               className="rounded-md border border-[#d1d1d1] bg-white px-3 py-2"
               type="file"
-              accept=".glb,model/gltf-binary"
+              accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
               name="glbFile"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
