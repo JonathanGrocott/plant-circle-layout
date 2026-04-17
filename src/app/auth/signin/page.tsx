@@ -19,6 +19,16 @@ export default function SignInPage() {
     void loadProviders();
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const error = params.get("error");
+    if (!error) {
+      return;
+    }
+
+    setStatus(`Sign-in error: ${error}`);
+  }, []);
+
   const hasEmailProvider = providerIds.includes("email");
   const hasGoogleProvider = providerIds.includes("google");
   const hasCredentialsProvider = providerIds.includes("credentials");
@@ -58,21 +68,9 @@ export default function SignInPage() {
 
   async function loginWithGoogle() {
     setStatus("");
-    const result = await signIn("google", {
+    await signIn("google", {
       callbackUrl: "/app",
-      redirect: false,
     });
-
-    if (result?.error) {
-      setStatus(`Google sign-in failed: ${result.error}`);
-      return;
-    }
-
-    if (result?.url) {
-      window.location.assign(result.url);
-    } else {
-      setStatus("Google sign-in could not start. Check auth configuration and try again.");
-    }
   }
 
   return (
