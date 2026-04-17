@@ -9,6 +9,51 @@ import { redirect } from "next/navigation";
 import { env, hasEmailMagicLink, hasGoogleAuth } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 
+async function ensureMembership(userId: string) {
+  const existingMembership = await prisma.membership.findFirst({
+    where: { userId },
+    orderBy: { createdAt: "asc" },
+  });
+
+  if (existingMembership) {
+    return existingMembership;
+  }
+
+  const existingOrganization = await prisma.organization.findFirst({
+    orderBy: { createdAt: "asc" },
+    select: { id: true },
+  });
+
+  if (existingOrganization) {
+    return prisma.membership.create({
+      data: {
+        userId,
+        organizationId: existingOrganization.id,
+        role: "CARE",
+      },
+    });
+  }
+
+  const organization = await prisma.organization.create({
+    data: { name: "Plant Circle" },
+  });
+
+  await prisma.site.create({
+    data: {
+      organizationId: organization.id,
+      name: "Default Site",
+    },
+  });
+
+  return prisma.membership.create({
+    data: {
+      userId,
+      organizationId: organization.id,
+      role: "ADMIN",
+    },
+  });
+}
+
 const providers: NextAuthOptions["providers"] = [];
 
 if (hasGoogleAuth) {
@@ -100,10 +145,7 @@ export const authOptions: NextAuthOptions = {
       }
 
       if (token.userId) {
-        const membership = await prisma.membership.findFirst({
-          where: { userId: token.userId },
-          orderBy: { createdAt: "asc" },
-        });
+        const membership = await ensureMembership(token.userId);
         token.orgId = membership?.organizationId;
         token.role = (membership?.role ?? "CARE") as AppRole;
       }
