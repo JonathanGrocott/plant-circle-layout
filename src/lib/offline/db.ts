@@ -5,7 +5,7 @@ import { DBSchema, openDB } from "idb";
 type QueuedMutation = {
   id: string;
   idempotencyKey: string;
-  kind: "CREATE_MARKER" | "UPDATE_MARKER" | "COMPLETE_TASK";
+  kind: "CREATE_MARKER" | "UPDATE_MARKER" | "COMPLETE_TASK" | "CREATE_TASK" | "CREATE_CARE_NOTE";
   payload: unknown;
   createdAt: number;
 };

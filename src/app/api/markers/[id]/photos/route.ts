@@ -1,7 +1,7 @@
 import { getApiActor } from "@/lib/api-session";
 import { badRequest, forbidden, notFound, ok, unauthorized } from "@/lib/http";
 import { parseJsonString, toJsonString } from "@/lib/json";
-import { canEditPlans } from "@/lib/permissions";
+import { canEditPlans, canManageTasks } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { writeObject } from "@/lib/storage";
 
@@ -11,8 +11,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return unauthorized();
   }
 
-  if (!canEditPlans(actor.role)) {
-    return forbidden("Only admin/designer users can upload marker images");
+  if (!canEditPlans(actor.role) && !canManageTasks(actor.role)) {
+    return forbidden("Only care/design/admin users can upload marker images");
   }
 
   const { id } = await context.params;

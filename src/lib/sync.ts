@@ -1,9 +1,9 @@
 import { AppRole } from "@prisma/client";
 import { z } from "zod";
-import { toJsonString } from "@/lib/json";
-import { canEditPlans } from "@/lib/permissions";
+import { parseJsonString, toJsonString } from "@/lib/json";
+import { canEditPlans, canManageTasks } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { taskCompletionPayload } from "@/lib/tasks";
+import { defaultChecklist, taskCompletionPayload } from "@/lib/tasks";
 
 const createMarkerSchema = z.object({
   revisionId: z.string(),
@@ -32,9 +32,22 @@ const completeTaskSchema = z.object({
   proofPhotos: z.array(z.string()).optional(),
 });
 
+const createTaskSchema = z.object({
+  markerId: z.string(),
+  dueAt: z.coerce.date(),
+  checklist: z.array(z.string().trim().min(1).max(180)).min(1).max(12).optional(),
+  assigneeId: z.string().nullable().optional(),
+});
+
+const createCareNoteSchema = z.object({
+  markerId: z.string(),
+  body: z.string().trim().min(1).max(1200),
+  photos: z.array(z.string()).max(8).optional(),
+});
+
 export const syncMutationSchema = z.object({
   idempotencyKey: z.string().min(6),
-  kind: z.enum(["CREATE_MARKER", "UPDATE_MARKER", "COMPLETE_TASK"]),
+  kind: z.enum(["CREATE_MARKER", "UPDATE_MARKER", "COMPLETE_TASK", "CREATE_TASK", "CREATE_CARE_NOTE"]),
   payload: z.unknown(),
 });
 
@@ -110,6 +123,102 @@ export async function applySyncMutation(input: {
           proofPhotos: parsed.proofPhotos,
         }),
       });
+    }
+
+    if (input.mutation.kind === "CREATE_TASK") {
+      if (!canManageTasks(input.role)) {
+        throw new Error("Role not allowed to create tasks");
+      }
+
+      const parsed = createTaskSchema.parse(input.mutation.payload);
+      const marker = await tx.plantMarker.findFirst({
+        where: {
+          id: parsed.markerId,
+          status: {
+            not: "ARCHIVED",
+          },
+          revision: {
+            plan: {
+              organizationId: input.organizationId,
+            },
+          },
+        },
+      });
+      if (!marker) {
+        throw new Error("Marker not found or archived");
+      }
+
+      const checklist = parsed.checklist?.map((item) => item.trim()).filter(Boolean) ?? defaultChecklist;
+      let assigneeId: string | null = null;
+      if (parsed.assigneeId) {
+        const assigneeMembership = await tx.membership.findFirst({
+          where: {
+            organizationId: input.organizationId,
+            userId: parsed.assigneeId,
+            role: {
+              in: ["CARE", "DESIGNER", "ADMIN"],
+            },
+          },
+          select: {
+            userId: true,
+          },
+        });
+        if (!assigneeMembership) {
+          throw new Error("Assignee not found in organization");
+        }
+        assigneeId = assigneeMembership.userId;
+      }
+      await tx.careTask.create({
+        data: {
+          markerId: marker.id,
+          dueAt: parsed.dueAt,
+          checklist: toJsonString(checklist),
+          assigneeId,
+          status: "OPEN",
+        },
+      });
+    }
+
+    if (input.mutation.kind === "CREATE_CARE_NOTE") {
+      if (!canManageTasks(input.role)) {
+        throw new Error("Role not allowed to create care notes");
+      }
+
+      const parsed = createCareNoteSchema.parse(input.mutation.payload);
+      const marker = await tx.plantMarker.findFirst({
+        where: {
+          id: parsed.markerId,
+          revision: {
+            plan: {
+              organizationId: input.organizationId,
+            },
+          },
+        },
+      });
+      if (!marker) {
+        throw new Error("Marker not found");
+      }
+
+      const photos = parsed.photos?.slice(0, 8) ?? [];
+      await tx.careNote.create({
+        data: {
+          markerId: marker.id,
+          authorId: input.actorId,
+          body: parsed.body,
+          photos: photos.length > 0 ? toJsonString(photos) : null,
+        },
+      });
+
+      if (photos.length > 0) {
+        const currentPhotos = parseJsonString<string[]>(marker.photos, []);
+        const mergedPhotos = [...photos, ...currentPhotos.filter((photo) => !photos.includes(photo))].slice(0, 8);
+        await tx.plantMarker.update({
+          where: { id: marker.id },
+          data: {
+            photos: toJsonString(mergedPhotos),
+          },
+        });
+      }
     }
 
     const saved = await tx.syncMutation.create({

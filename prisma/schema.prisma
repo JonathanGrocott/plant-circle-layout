@@ -8,6 +8,7 @@ datasource db {
 }
 
 enum AppRole {
+  CLIENT
   ADMIN
   DESIGNER
   CARE
@@ -46,6 +47,8 @@ model User {
   markers       PlantMarker[]  @relation("MarkerCreatedBy")
   tasksAssigned CareTask[]     @relation("TaskAssignedTo")
   tasksDone     CareTask[]     @relation("TaskCompletedBy")
+  careNotes     CareNote[]
+  clientPlanAccesses ClientPlanAccess[]
   shares        ProposalShare[]
   uploads       UploadSession[]
   logs          AuditLog[]
@@ -138,8 +141,21 @@ model PlanModel {
   site           Site           @relation(fields: [siteId], references: [id], onDelete: Cascade)
   createdBy      User           @relation("PlanCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   revisions      PlanRevision[]
+  clientAccesses ClientPlanAccess[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
+}
+
+model ClientPlanAccess {
+  id        String    @id @default(cuid())
+  planId    String
+  userId    String
+  plan      PlanModel @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@unique([planId, userId])
+  @@index([userId, createdAt])
 }
 
 model PlanRevision {
@@ -176,6 +192,7 @@ model PlantMarker {
   revision            PlanRevision  @relation(fields: [revisionId], references: [id], onDelete: Cascade)
   createdBy           User          @relation("MarkerCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   tasks               CareTask[]
+  careNotes           CareNote[]
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 }
@@ -195,6 +212,19 @@ model CareTask {
   completedBy   User?       @relation("TaskCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
+}
+
+model CareNote {
+  id        String      @id @default(cuid())
+  markerId  String
+  authorId  String
+  body      String
+  photos    String?
+  marker    PlantMarker  @relation(fields: [markerId], references: [id], onDelete: Cascade)
+  author    User         @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt DateTime     @default(now())
+
+  @@index([markerId, createdAt])
 }
 
 model ProposalShare {

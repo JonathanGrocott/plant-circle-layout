@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { UploadModelCard } from "@/components/upload-model-card";
 import { requireAuth } from "@/lib/auth";
+import { canEditPlans, isClientRole } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 function formatPlanTitle(input: { siteName: string; createdAt: Date; revisionNo?: number | null }) {
@@ -15,6 +16,8 @@ function formatPlanTitle(input: { siteName: string; createdAt: Date; revisionNo?
 
 export default async function PlansIndexPage() {
   const session = await requireAuth();
+  const clientRole = isClientRole(session.user.role);
+  const canEdit = canEditPlans(session.user.role);
 
   const [sites, plans] = await Promise.all([
     prisma.site.findMany({
@@ -22,12 +25,37 @@ export default async function PlansIndexPage() {
       orderBy: { name: "asc" },
     }),
     prisma.planModel.findMany({
-      where: { organizationId: session.user.orgId },
+      where: {
+        organizationId: session.user.orgId,
+        ...(clientRole
+          ? {
+              clientAccesses: {
+                some: {
+                  userId: session.user.id,
+                },
+              },
+              revisions: {
+                some: {
+                  status: "PUBLISHED",
+                },
+              },
+            }
+          : {}),
+      },
       include: {
         site: true,
         revisions: {
+          ...(clientRole
+            ? {
+                where: {
+                  status: "PUBLISHED",
+                },
+                take: 1,
+              }
+            : {
+                take: 1,
+              }),
           orderBy: { revisionNo: "desc" },
-          take: 1,
           include: {
             markers: true,
           },
@@ -39,7 +67,7 @@ export default async function PlansIndexPage() {
 
   return (
     <div className="space-y-6">
-      <UploadModelCard sites={sites.map((site) => ({ id: site.id, name: site.name }))} />
+      {canEdit ? <UploadModelCard sites={sites.map((site) => ({ id: site.id, name: site.name }))} /> : null}
 
       <section className="plant-surface-card space-y-3 rounded-2xl p-4">
         <h2 className="text-2xl text-[#191415]">Existing Plans</h2>

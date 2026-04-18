@@ -3,7 +3,7 @@ import { AppRole, Prisma } from "@prisma/client";
 import { toJsonString } from "@/lib/json";
 import { prisma } from "@/lib/prisma";
 
-const defaultChecklist = [
+export const defaultChecklist = [
   "Inspect soil moisture",
   "Check leaves for pests/damage",
   "Confirm light suitability",

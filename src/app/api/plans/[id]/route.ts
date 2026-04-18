@@ -2,7 +2,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { getApiActor } from "@/lib/api-session";
 import { forbidden, notFound, ok, unauthorized } from "@/lib/http";
 import { parseJsonString } from "@/lib/json";
-import { canEditPlans, canManageTasks, canPublish } from "@/lib/permissions";
+import { canEditPlans, canManageTasks, canPublish, isClientRole } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { deleteObject } from "@/lib/storage";
 
@@ -11,16 +11,34 @@ export async function GET(_: Request, context: { params: Promise<{ id: string }>
   if (!actor) {
     return unauthorized();
   }
+  const clientRole = isClientRole(actor.role);
 
   const { id } = await context.params;
   const plan = await prisma.planModel.findFirst({
     where: {
       id,
       organizationId: actor.orgId,
+      ...(clientRole
+        ? {
+            clientAccesses: {
+              some: {
+                userId: actor.userId,
+              },
+            },
+          }
+        : {}),
     },
     include: {
       site: true,
       revisions: {
+        ...(clientRole
+          ? {
+              where: {
+                status: "PUBLISHED",
+              },
+              take: 1,
+            }
+          : {}),
         orderBy: { revisionNo: "desc" },
         include: {
           markers: {
@@ -37,6 +55,9 @@ export async function GET(_: Request, context: { params: Promise<{ id: string }>
 
   if (!plan) {
     return notFound("Plan not found");
+  }
+  if (clientRole && plan.revisions.length === 0) {
+    return notFound("No published revision is available for this plan");
   }
 
   return ok({

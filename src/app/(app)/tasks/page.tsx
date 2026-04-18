@@ -1,7 +1,9 @@
 import { endOfDay, startOfDay } from "date-fns";
+import { redirect } from "next/navigation";
 import { TasksBoard } from "@/components/tasks-board";
 import { requireAuth } from "@/lib/auth";
 import { parseJsonString } from "@/lib/json";
+import { canManageTasks } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 function toChecklist(value: unknown) {
@@ -18,49 +20,79 @@ function toChecklist(value: unknown) {
 
 export default async function TasksPage() {
   const session = await requireAuth();
+  if (!canManageTasks(session.user.role)) {
+    redirect("/app");
+  }
   const now = new Date();
 
-  const tasks = await prisma.careTask.findMany({
-    where: {
-      OR: [
-        {
-          status: "OPEN",
-        },
-        {
-          status: {
-            in: ["DONE", "SKIPPED"],
+  const [tasks, assignees] = await Promise.all([
+    prisma.careTask.findMany({
+      where: {
+        OR: [
+          {
+            status: "OPEN",
           },
-          dueAt: {
-            gte: startOfDay(now),
-            lte: endOfDay(now),
+          {
+            status: {
+              in: ["DONE", "SKIPPED"],
+            },
+            dueAt: {
+              gte: startOfDay(now),
+              lte: endOfDay(now),
+            },
           },
-        },
-      ],
-      marker: {
-        revision: {
-          plan: {
-            organizationId: session.user.orgId,
+        ],
+        marker: {
+          revision: {
+            plan: {
+              organizationId: session.user.orgId,
+            },
           },
         },
       },
-    },
-    include: {
-      marker: {
-        include: {
-          revision: {
-            include: {
-              plan: {
-                include: {
-                  site: true,
+      include: {
+        marker: {
+          include: {
+            revision: {
+              include: {
+                plan: {
+                  include: {
+                    site: true,
+                  },
                 },
               },
             },
           },
         },
+        assignee: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
       },
-    },
-    orderBy: { dueAt: "asc" },
-  });
+      orderBy: { dueAt: "asc" },
+    }),
+    prisma.membership.findMany({
+      where: {
+        organizationId: session.user.orgId,
+        role: {
+          in: ["CARE", "DESIGNER", "ADMIN"],
+        },
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -70,6 +102,13 @@ export default async function TasksPage() {
       </div>
 
       <TasksBoard
+        canManageTasks={canManageTasks(session.user.role)}
+        currentUserId={session.user.id}
+        assigneeOptions={assignees.map((member) => ({
+          id: member.user.id,
+          label: member.user.name ?? member.user.email ?? "Unnamed User",
+          role: member.role,
+        }))}
         initialTasks={tasks.map((task) => ({
           id: task.id,
           status: task.status,
@@ -84,6 +123,13 @@ export default async function TasksPage() {
             id: task.marker.revision.plan.id,
             siteName: task.marker.revision.plan.site.name,
           },
+          assignee: task.assignee
+            ? {
+                id: task.assignee.id,
+                name: task.assignee.name,
+                email: task.assignee.email,
+              }
+            : null,
           completedAt: task.completedAt?.toISOString() ?? null,
           proofPhotos: parseJsonString<string[]>(task.proofPhotos, []),
         }))}
