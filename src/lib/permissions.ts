@@ -1,6 +1,7 @@
 import { AppRole } from "@prisma/client";
 
 const rank: Record<AppRole, number> = {
+  CLIENT: 0,
   CARE: 1,
   DESIGNER: 2,
   ADMIN: 3,
@@ -24,4 +25,8 @@ export function canManageTasks(role: AppRole) {
 
 export function canAdmin(role: AppRole) {
   return hasRole(role, "ADMIN");
+}
+
+export function isClientRole(role: AppRole) {
+  return role === "CLIENT";
 }

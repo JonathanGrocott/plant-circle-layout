@@ -1,5 +1,6 @@
 import { getApiActor } from "@/lib/api-session";
 import { ok, unauthorized } from "@/lib/http";
+import { isClientRole } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
@@ -7,13 +8,37 @@ export async function GET() {
   if (!actor) {
     return unauthorized();
   }
+  const clientRole = isClientRole(actor.role);
 
   const plans = await prisma.planModel.findMany({
-    where: { organizationId: actor.orgId },
+    where: {
+      organizationId: actor.orgId,
+      ...(clientRole
+        ? {
+            clientAccesses: {
+              some: {
+                userId: actor.userId,
+              },
+            },
+            revisions: {
+              some: {
+                status: "PUBLISHED",
+              },
+            },
+          }
+        : {}),
+    },
     orderBy: { createdAt: "desc" },
     include: {
       site: true,
       revisions: {
+        ...(clientRole
+          ? {
+              where: {
+                status: "PUBLISHED",
+              },
+            }
+          : {}),
         orderBy: { revisionNo: "desc" },
         take: 1,
       },

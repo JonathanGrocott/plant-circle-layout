@@ -14,7 +14,7 @@ export type MarkerDTO = {
   potSize: string | null;
   lightNeeds: string | null;
   wateringCadenceDays: number | null;
-  ownerRole: "ADMIN" | "DESIGNER" | "CARE";
+  ownerRole: "CLIENT" | "ADMIN" | "DESIGNER" | "CARE";
   status: "PROPOSED" | "APPROVED" | "INSTALLED" | "NEEDS_ATTENTION" | "ARCHIVED";
   notes: string | null;
   photos: string[];
@@ -23,6 +23,17 @@ export type MarkerDTO = {
   care: MarkerCareSummary;
   createdAt: string | Date;
   updatedAt: string | Date;
+  careNotes: Array<{
+    id: string;
+    body: string;
+    photos: string[];
+    createdAt: string | Date;
+    author: {
+      id: string;
+      name: string | null;
+      email: string | null;
+    };
+  }>;
 };
 
 export type RevisionDTO = {

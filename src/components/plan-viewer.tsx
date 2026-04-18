@@ -40,10 +40,14 @@ function LoadedModel({
   modelUrl,
   placeMode,
   onPickSurface,
+  markers,
+  onSelectMarker,
 }: {
   modelUrl: string;
   placeMode: boolean;
   onPickSurface?: (position: Vec3, normal: Vec3) => void;
+  markers: MarkerView[];
+  onSelectMarker?: (markerId: string) => void;
 }) {
   const gltf = useGLTF(modelUrl);
   const sourceScene = gltf.scene ?? gltf.scenes?.[0] ?? null;
@@ -76,6 +80,33 @@ function LoadedModel({
           [point.x, point.y, point.z],
           [Number(normal.x.toFixed(4)), Number(normal.y.toFixed(4)), Number(normal.z.toFixed(4))],
         );
+      }}
+      onClick={(event: ThreeEvent<MouseEvent>) => {
+        if (placeMode || !onSelectMarker || markers.length === 0) {
+          return;
+        }
+
+        let nearestMarkerId: string | null = null;
+        let nearestDistanceSq = Number.POSITIVE_INFINITY;
+        const [hx, hy, hz] = [event.point.x, event.point.y, event.point.z];
+
+        for (const marker of markers) {
+          const [mx, my, mz] = marker.position;
+          const dx = mx - hx;
+          const dy = my - hy;
+          const dz = mz - hz;
+          const distanceSq = dx * dx + dy * dy + dz * dz;
+          if (distanceSq < nearestDistanceSq) {
+            nearestDistanceSq = distanceSq;
+            nearestMarkerId = marker.id;
+          }
+        }
+
+        // Fallback hit radius when model geometry captures the click before marker mesh does.
+        if (nearestMarkerId && nearestDistanceSq <= 0.85 * 0.85) {
+          event.stopPropagation();
+          onSelectMarker(nearestMarkerId);
+        }
       }}
     />
   );
@@ -119,22 +150,17 @@ function Marker({
     }
     return marker.status === "INSTALLED" ? "#22c55e" : "#f97316";
   })();
+  const selectMarker = (event: ThreeEvent<PointerEvent> | ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    onSelect?.(marker.id);
+  };
 
   return (
     <group position={marker.position}>
       <mesh
-        onPointerOver={(event: ThreeEvent<PointerEvent>) => {
-          event.stopPropagation();
-          setHovered(true);
-        }}
-        onPointerOut={(event: ThreeEvent<PointerEvent>) => {
-          event.stopPropagation();
-          setHovered(false);
-        }}
-        onClick={(event: ThreeEvent<MouseEvent>) => {
-          event.stopPropagation();
-          onSelect?.(marker.id);
-        }}
+        // Keep the visual marker compact while using a larger invisible hit area for easier selection.
+        onClick={selectMarker}
+        onPointerDown={selectMarker}
       >
         <sphereGeometry args={[selected ? 0.11 : 0.08, 20, 20]} />
         <meshStandardMaterial
@@ -144,14 +170,37 @@ function Marker({
         />
       </mesh>
 
-      <Html distanceFactor={8} position={[0, 0.16, 0]}>
-        <div className="pointer-events-none max-w-[96px] truncate rounded bg-black/70 px-1.5 py-0.5 text-[9px] text-white">
+      <mesh
+        onPointerOver={(event: ThreeEvent<PointerEvent>) => {
+          event.stopPropagation();
+          setHovered(true);
+        }}
+        onPointerOut={(event: ThreeEvent<PointerEvent>) => {
+          event.stopPropagation();
+          setHovered(false);
+        }}
+        onPointerDown={selectMarker}
+        onClick={selectMarker}
+      >
+        <sphereGeometry args={[selected ? 0.42 : 0.34, 18, 18]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
+      <Html distanceFactor={8} position={[0, 0.16, 0]} zIndexRange={[5, 0]}>
+        <button
+          className="max-w-[120px] truncate rounded bg-black/70 px-2 py-1 text-[10px] text-white"
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect?.(marker.id);
+          }}
+          type="button"
+        >
           {compactLabel}
-        </div>
+        </button>
       </Html>
 
       {showDetailCard ? (
-        <Html distanceFactor={6} position={[0, 0.58, 0]} center>
+        <Html distanceFactor={6} position={[0, 0.58, 0]} center zIndexRange={[6, 0]}>
           <div className="pointer-events-none w-[220px] rounded-lg border border-emerald-900/15 bg-white/95 p-2 text-xs text-emerald-950 shadow-lg">
             {marker.photoUrl && !hideImage ? (
               <>
@@ -193,7 +242,7 @@ function ViewerStatusOverlay() {
 
   if (errors.length > 0) {
     return (
-      <Html center>
+      <Html center zIndexRange={[8, 0]}>
         <div className="rounded-md bg-red-50/95 px-3 py-2 text-xs text-red-700 shadow">
           Unable to load this model. Re-upload the file and try again.
         </div>
@@ -206,7 +255,7 @@ function ViewerStatusOverlay() {
   }
 
   return (
-    <Html center>
+    <Html center zIndexRange={[8, 0]}>
       <div className="rounded-md bg-white/90 px-3 py-2 text-xs text-emerald-900 shadow">
         Loading 3D model... {Math.round(progress)}%
       </div>
@@ -253,11 +302,27 @@ export function PlanViewer({
         <ambientLight intensity={0.6} />
         <directionalLight position={[3, 4, 2]} intensity={1.2} />
         {showGrid ? <gridHelper args={[40, 40, "#14532d", "#86efac"]} /> : null}
-        <OrbitControls makeDefault enablePan enableRotate enableZoom />
+        <OrbitControls
+          makeDefault
+          enablePan
+          enableRotate
+          enableZoom
+          enableDamping
+          dampingFactor={0.08}
+          panSpeed={0.9}
+          rotateSpeed={0.75}
+          zoomSpeed={0.9}
+        />
 
         <Suspense fallback={null}>
           <Bounds fit clip observe margin={1.2}>
-            <LoadedModel modelUrl={resolvedUrl} placeMode={placeMode} onPickSurface={onPickSurface} />
+            <LoadedModel
+              modelUrl={resolvedUrl}
+              placeMode={placeMode}
+              onPickSurface={onPickSurface}
+              markers={markers}
+              onSelectMarker={onSelectMarker}
+            />
             {markers.map((marker) => (
               <Marker
                 key={marker.id}

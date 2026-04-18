@@ -3,7 +3,7 @@ import { PlanWorkspace } from "@/components/plan-workspace";
 import { requireAuth } from "@/lib/auth";
 import type { MarkerDTO, RevisionDTO, Vec3 } from "@/lib/contracts";
 import { parseJsonString } from "@/lib/json";
-import { canEditPlans, canPublish } from "@/lib/permissions";
+import { canAdmin, canEditPlans, canManageTasks, canPublish, isClientRole } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 function toVec3(value: unknown): Vec3 {
@@ -16,19 +16,52 @@ function toVec3(value: unknown): Vec3 {
 export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireAuth();
   const { id } = await params;
+  const clientRole = isClientRole(session.user.role);
 
   const plan = await prisma.planModel.findFirst({
     where: {
       id,
       organizationId: session.user.orgId,
+      ...(clientRole
+        ? {
+            clientAccesses: {
+              some: {
+                userId: session.user.id,
+              },
+            },
+          }
+        : {}),
     },
     include: {
       site: true,
       revisions: {
+        ...(clientRole
+          ? {
+              where: {
+                status: "PUBLISHED",
+              },
+              take: 1,
+            }
+          : {}),
         orderBy: { revisionNo: "desc" },
         include: {
           markers: {
             orderBy: { createdAt: "asc" },
+            include: {
+              careNotes: {
+                orderBy: { createdAt: "desc" },
+                take: 20,
+                include: {
+                  author: {
+                    select: {
+                      id: true,
+                      name: true,
+                      email: true,
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -38,6 +71,85 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   if (!plan) {
     notFound();
   }
+
+  if (clientRole && plan.revisions.length === 0) {
+    notFound();
+  }
+
+  const [teamMembers, summary] = await Promise.all([
+    canManageTasks(session.user.role)
+      ? prisma.membership.findMany({
+          where: {
+            organizationId: session.user.orgId,
+            role: {
+              in: ["CARE", "DESIGNER", "ADMIN"],
+            },
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+        })
+      : Promise.resolve([]),
+    (async () => {
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+      const latestRevision = plan.revisions[0];
+      const markerIds = latestRevision?.markers.map((marker) => marker.id) ?? [];
+
+      const [openCount, overdueCount, completedTodayCount] = await Promise.all([
+        prisma.careTask.count({
+          where: {
+            markerId: {
+              in: markerIds,
+            },
+            status: "OPEN",
+          },
+        }),
+        prisma.careTask.count({
+          where: {
+            markerId: {
+              in: markerIds,
+            },
+            status: "OPEN",
+            dueAt: {
+              lt: now,
+            },
+          },
+        }),
+        prisma.careTask.count({
+          where: {
+            markerId: {
+              in: markerIds,
+            },
+            status: "DONE",
+            completedAt: {
+              gte: startOfToday,
+              lte: endOfToday,
+            },
+          },
+        }),
+      ]);
+
+      const missingRecentPhotoCount = (latestRevision?.markers ?? []).filter(
+        (marker) => parseJsonString<string[]>(marker.photos, []).length === 0,
+      ).length;
+
+      return {
+        openCount,
+        overdueCount,
+        completedTodayCount,
+        missingRecentPhotoCount,
+      };
+    })(),
+  ]);
 
   const markerIds = plan.revisions.flatMap((revision) => revision.markers.map((marker) => marker.id));
   const markerTaskRows =
@@ -126,6 +238,17 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
           nextDueAt: null,
           lastCompletedAt: null,
         },
+        careNotes: marker.careNotes.map((note) => ({
+          id: note.id,
+          body: note.body,
+          photos: parseJsonString<string[]>(note.photos, []),
+          createdAt: note.createdAt,
+          author: {
+            id: note.author.id,
+            name: note.author.name,
+            email: note.author.email,
+          },
+        })),
         createdAt: marker.createdAt,
         updatedAt: marker.updatedAt,
       }),
@@ -136,16 +259,43 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
     <div className="space-y-4">
       <div className="plant-header-card rounded-xl p-4">
         <p className="text-xs uppercase tracking-wide text-emerald-900/60">{plan.site?.name ?? "Unassigned Site"}</p>
-        <h1 className="text-2xl font-semibold text-emerald-950">Plan Workspace</h1>
-        <p className="text-sm text-emerald-900/70">Plan ID: {plan.id}</p>
-      </div>
+        <h1 className="text-2xl font-semibold text-emerald-950">Plan Workspace</h1>      </div>
+
+      {canManageTasks(session.user.role) ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-xl border border-emerald-900/15 bg-white/95 p-3">
+            <p className="text-xs uppercase text-emerald-900/60">Open Tasks</p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-950">{summary.openCount}</p>
+          </article>
+          <article className="rounded-xl border border-emerald-900/15 bg-white/95 p-3">
+            <p className="text-xs uppercase text-emerald-900/60">Overdue Tasks</p>
+            <p className="mt-1 text-2xl font-semibold text-red-700">{summary.overdueCount}</p>
+          </article>
+          <article className="rounded-xl border border-emerald-900/15 bg-white/95 p-3">
+            <p className="text-xs uppercase text-emerald-900/60">Completed Today</p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-950">{summary.completedTodayCount}</p>
+          </article>
+          <article className="rounded-xl border border-emerald-900/15 bg-white/95 p-3">
+            <p className="text-xs uppercase text-emerald-900/60">Plants Missing Photo</p>
+            <p className="mt-1 text-2xl font-semibold text-amber-700">{summary.missingRecentPhotoCount}</p>
+          </article>
+        </div>
+      ) : null}
 
       <PlanWorkspace
         planId={plan.id}
         modelUrl={plan.glbUrl}
         revisions={revisions}
         canEdit={canEditPlans(session.user.role)}
+        canManageTasks={canManageTasks(session.user.role)}
         canPublish={canPublish(session.user.role)}
+        canAdmin={canAdmin(session.user.role)}
+        currentUserId={session.user.id}
+        assigneeOptions={teamMembers.map((member) => ({
+          id: member.user.id,
+          label: member.user.name ?? member.user.email ?? "Unnamed User",
+          role: member.role,
+        }))}
       />
     </div>
   );
