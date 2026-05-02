@@ -61,6 +61,7 @@ if (hasGoogleAuth) {
     GoogleProvider({
       clientId: env.GOOGLE_CLIENT_ID!,
       clientSecret: env.GOOGLE_CLIENT_SECRET!,
+      allowDangerousEmailAccountLinking: true,
     }),
   );
 }
@@ -139,6 +140,14 @@ export const authOptions: NextAuthOptions = {
   secret: env.NEXTAUTH_SECRET,
   providers,
   callbacks: {
+    async signIn({ account, profile }) {
+      if (account?.provider !== "google") {
+        return true;
+      }
+
+      const googleProfile = profile as { email_verified?: boolean } | undefined;
+      return googleProfile?.email_verified === true;
+    },
     async jwt({ token, user }) {
       if (user?.id) {
         token.userId = user.id;

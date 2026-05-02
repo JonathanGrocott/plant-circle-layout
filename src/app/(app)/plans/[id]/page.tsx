@@ -226,7 +226,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         potSize: marker.potSize,
         lightNeeds: marker.lightNeeds,
         wateringCadenceDays: marker.wateringCadenceDays,
-        ownerRole: marker.ownerRole,
+        ownerRole: marker.ownerRole === "CLIENT" ? "CARE" : marker.ownerRole,
         status: marker.status,
         notes: marker.notes,
         photos: parseJsonString<string[]>(marker.photos, []),

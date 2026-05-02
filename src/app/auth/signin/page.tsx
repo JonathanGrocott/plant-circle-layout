@@ -4,6 +4,12 @@ import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import { getProviders, signIn } from "next-auth/react";
 
+const authErrorMessages: Record<string, string> = {
+  AccessDenied: "Google could not confirm this email address. Try a verified Google account or ask an admin to check the invite email.",
+  OAuthAccountNotLinked:
+    "This email is already invited. Continue with the same verified Google email and Plant Circle will connect it automatically.",
+};
+
 export default function SignInPage() {
   const [email, setEmail] = useState("");
   const [devEmail, setDevEmail] = useState("");
@@ -14,7 +20,7 @@ export default function SignInPage() {
 
     const params = new URLSearchParams(window.location.search);
     const error = params.get("error");
-    return error ? `Sign-in error: ${error}` : "";
+    return error ? authErrorMessages[error] ?? `Sign-in error: ${error}` : "";
   });
   const [providerIds, setProviderIds] = useState<string[]>([]);
 
